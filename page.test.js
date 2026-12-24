@@ -265,3 +265,30 @@ test('click on a task row focuses its checkbox without scrolling or toggling', (
   list.handlers.click({ target: { matches: () => true, closest: () => label } });
   assert.equal(focused.length, 1);
 });
+
+test('keyboard use after a click brings the focus ring back', () => {
+  const byId = { 'add-form': el('form'), 'new-task': el('input'), 'task-list': el('ul'), empty: el('p') };
+  const { 'add-form': form, 'new-task': input, 'task-list': list } = byId;
+  let last;
+  // After a click the browser keeps reporting :focus-visible as false, even on Space.
+  const create = (tag) => {
+    const node = el(tag);
+    node.matches = (selector) => selector !== ':focus-visible' && node.type === 'checkbox';
+    node.focus = (options) => { last = options; };
+    return node;
+  };
+  const box = () => list.children[0].children[0].children[0];
+  list.querySelector = () => box();
+
+  const context = vm.createContext({ document: { getElementById: (id) => byId[id], createElement: create } });
+  vm.runInContext(logic, context);
+  vm.runInContext(inlineScript, context);
+  input.value = 'молоко';
+  form.handlers.submit({ preventDefault() {} });
+
+  for (const [type, visible] of [['mousedown', false], ['keydown', true], ['mousedown', false]]) {
+    list.handlers[type]();
+    list.handlers.change({ target: box() });
+    assert.equal(last.focusVisible, visible, `after ${type}`);
+  }
+});
