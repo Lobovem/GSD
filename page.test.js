@@ -174,7 +174,7 @@ test('index.html renders each task as a label-wrapped checkbox', () => {
 });
 
 test('focus returns to the toggled checkbox after re-render', () => {
-  const selector = 'list.querySelector(`input[data-id="${id}"]`)?.focus()';
+  const selector = 'list.querySelector(`input[data-id="${id}"]`)?.focus({ preventScroll: true, focusVisible })';
 
   assertIncludes(inlineScript, ['toggleTask(state, id)', selector]);
   assert.ok(
@@ -239,4 +239,18 @@ test('inline script adds and toggles a task', () => {
   list.handlers.change({ target: row().box });
   assert.equal(row().box.checked, true);
   assert.equal(row().done, true);
+});
+
+test('mouse release on a task row focuses its checkbox without scrolling', () => {
+  const byId = { 'add-form': el('form'), 'new-task': el('input'), 'task-list': el('ul'), empty: el('p') };
+  const context = vm.createContext({ document: { getElementById: (id) => byId[id], createElement: el } });
+  vm.runInContext(logic, context);
+  vm.runInContext(inlineScript, context);
+
+  let options;
+  const box = { focus(value) { options = value; } };
+  const label = { querySelector: () => box };
+  byId['task-list'].handlers.mouseup({ target: { closest: () => label } });
+
+  assert.equal(options.preventScroll, true);
 });

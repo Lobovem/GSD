@@ -55,12 +55,18 @@
       render();
     });
 
+    // A label click focuses its checkbox and scrolls to it. Focusing it first prevents that jump.
+    list.addEventListener('mouseup', (event) => {
+      event.target.closest('label')?.querySelector('input').focus({ preventScroll: true, focusVisible: false });
+    });
+
     list.addEventListener('change', (event) => {
       if (!event.target.matches('input[type="checkbox"]')) return;
       const id = Number(event.target.dataset.id);
+      const focusVisible = event.target.matches(':focus-visible');
       state = toggleTask(state, id);
       render();
-      list.querySelector(`input[data-id="${id}"]`)?.focus();
+      list.querySelector(`input[data-id="${id}"]`)?.focus({ preventScroll: true, focusVisible });
     });
 
     render();
