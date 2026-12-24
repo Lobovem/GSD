@@ -93,6 +93,10 @@ h1 {
   outline-offset: 4px;
 }
 
+#new-task:focus-visible {
+  outline-offset: 0;
+}
+
 .tasks {
   margin: 16px 0 0;
   padding: 0;

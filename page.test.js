@@ -190,6 +190,8 @@ test('style.css draws a visible focus ring', () => {
     'outline: 2px solid var(--color-accent)',
     'outline-offset: 4px',
   ]);
+  // The text input's ring sits on its border, like a native focus ring.
+  assert.match(css, /#new-task:focus-visible\s*\{\s*outline-offset:\s*0;\s*\}/);
   assert.doesNotMatch(css, /outline(-style|-width)?\s*:\s*(none|0)(?![.\d])/);
 });
 
