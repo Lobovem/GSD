@@ -32,9 +32,16 @@
       const tasks = listTasks(state);
       list.replaceChildren(...tasks.map((task) => {
         const li = document.createElement('li');
+        if (task.done) li.className = 'done';
+        const label = document.createElement('label');
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = task.done;
+        box.dataset.id = String(task.id);
         const span = document.createElement('span');
         span.textContent = task.text;
-        li.append(span);
+        label.append(box, span);
+        li.append(label);
         return li;
       }));
       empty.hidden = tasks.length > 0;
@@ -45,6 +52,13 @@
       state = addTask(state, input.value);
       input.value = '';
       input.focus();
+      render();
+    });
+
+    list.addEventListener('change', (event) => {
+      if (!event.target.matches('input[type="checkbox"]')) return;
+      const id = Number(event.target.dataset.id);
+      state = toggleTask(state, id);
       render();
     });
 

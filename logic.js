@@ -12,10 +12,16 @@ function addTask(state, text) {
   return { tasks: [...state.tasks, task], nextId: state.nextId + 1 };
 }
 
+function toggleTask(state, id) {
+  if (!state.tasks.some((task) => task.id === id)) return state;
+  const tasks = state.tasks.map((task) => (task.id === id ? { ...task, done: !task.done } : task));
+  return { ...state, tasks };
+}
+
 function listTasks(state) {
   return state.tasks.slice();
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { createState, addTask, listTasks };
+  module.exports = { createState, addTask, listTasks, toggleTask };
 }

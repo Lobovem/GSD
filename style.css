@@ -92,15 +92,36 @@ h1 {
   list-style: none;
 }
 
-.tasks li {
+.tasks li + li {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.tasks label {
   display: flex;
+  align-items: flex-start;
+  gap: 8px;
   min-height: 40px;
   box-sizing: border-box;
   padding: 8px;
+  cursor: pointer;
 }
 
-.tasks li + li {
-  border-top: 1px solid var(--color-border-subtle);
+.tasks label:hover {
+  background: var(--color-hover-surface);
+}
+
+.tasks input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 4px 0 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.tasks li.done span {
+  text-decoration: line-through;
+  color: var(--color-text-muted);
 }
 
 .tasks span {
