@@ -20,7 +20,6 @@
 
 ### Phase 1: Add, See and Complete Tasks
 **Goal**: Пользователь открывает `index.html` прямо с диска и может добавлять задачи, видеть их в порядке добавления и отмечать выполненными или невыполненными; логика лежит в `logic.js` и проверяется `node --test`
-**Mode:** mvp
 **Depends on**: Nothing (first phase)
 **Requirements**: TASK-01, TASK-02, TASK-03, TASK-04, PLAT-01, PLAT-02, TEST-01
 **Success Criteria** (what must be TRUE):
@@ -38,7 +37,6 @@ Plans:
 
 ### Phase 2: Edit and Delete Tasks
 **Goal**: Пользователь может исправить текст задачи или удалить задачу со страницы; правила редактирования (сохранение, отмена, запрет пустого текста) реализованы в протестированной логике
-**Mode:** mvp
 **Depends on**: Phase 1
 **Requirements**: TASK-05, TASK-06
 **Success Criteria** (what must be TRUE):
@@ -51,7 +49,6 @@ Plans:
 
 ### Phase 3: Filter the List
 **Goal**: Пользователь может сузить список до всех, активных или выполненных задач, и видимый список всегда соответствует выбранному фильтру
-**Mode:** mvp
 **Depends on**: Phase 2
 **Requirements**: FILT-01, FILT-02, FILT-03
 **Success Criteria** (what must be TRUE):
