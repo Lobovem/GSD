@@ -287,7 +287,10 @@ function el(tag, page) {
         default: throw new Error(`unsupported selector: ${selector}`);
       }
     },
-    focus(options) { page.focusLog.push({ node: this, options }); },
+    focus(options) {
+      page.focusLog.push({ node: this, options });
+      page.document.activeElement = this;
+    },
   };
 }
 
@@ -312,6 +315,7 @@ function setup() {
   const page = { focusLog: [], focusVisible: false };
   const create = (tag) => el(tag, page);
   const byId = { 'add-form': create('form'), 'new-task': create('input'), 'task-list': create('ul'), empty: create('p') };
+  page.document = { getElementById: (id) => byId[id], createElement: create, activeElement: null };
   const { 'add-form': form, 'new-task': input, 'task-list': list, empty } = byId;
   const descendants = (node) => node.children.flatMap((child) => [child, ...descendants(child)]);
   list.querySelector = (selector) => {
@@ -319,7 +323,7 @@ function setup() {
     return descendants(list).find((node) => node.tag === tag && node.dataset.id === id) ?? null;
   };
 
-  const context = vm.createContext({ document: { getElementById: (id) => byId[id], createElement: create } });
+  const context = vm.createContext({ document: page.document });
   vm.runInContext(logic, context);
   vm.runInContext(inlineScript, context);
 
@@ -330,6 +334,8 @@ function setup() {
     empty,
     focusLog: page.focusLog,
     setFocusVisible(flag) { page.focusVisible = flag; },
+    // Focus the browser gave on its own, so it is not logged.
+    setActive(node) { page.document.activeElement = node; },
     add(text) {
       input.value = text;
       fire(form, 'submit');
@@ -440,4 +446,94 @@ test('each row names its delete button after the task', () => {
   assert.equal(first.box.getAttribute('aria-labelledby'), 'task-text-1');
   assert.equal(second.span.textContent, '<b>x</b>');
   assert.equal(second.del.getAttribute('aria-label'), 'Удалить задачу: <b>x</b>');
+});
+
+// Activates a row's delete button the way a browser does: it holds the focus, then gets the click.
+function activateDelete(stand, index, init) {
+  const { del } = stand.rows()[index];
+  stand.setActive(del);
+  fire(stand.list, 'click', { target: del, ...init });
+}
+
+function assertRingOnDelete(stand, index) {
+  const last = stand.focusLog.at(-1);
+  assert.ok(last.node === stand.rows()[index].del, `focus must move to the delete button of row ${index}`);
+  assert.equal(last.options.focusVisible, true);
+}
+
+test('keyboard delete focuses the next delete button, then the previous one, then the new-task field', () => {
+  const stand = setup();
+  for (const text of ['a', 'b', 'c']) stand.add(text);
+  const keyboard = { detail: 0, pointerType: '' };
+
+  activateDelete(stand, 1, keyboard);
+  assert.equal(stand.rows()[1].span.textContent, 'c');
+  assertRingOnDelete(stand, 1);
+
+  activateDelete(stand, 1, keyboard);
+  assert.equal(stand.rows()[0].span.textContent, 'a');
+  assertRingOnDelete(stand, 0);
+
+  activateDelete(stand, 0, keyboard);
+  assert.equal(stand.rows().length, 0);
+  assert.equal(stand.empty.hidden, false);
+  assert.ok(stand.focusLog.at(-1).node === stand.input, 'focus must move to the new-task field');
+});
+
+test('a non-pointer activation of a focused delete button keeps the focus off the body', () => {
+  const stand = setup();
+  for (const text of ['a', 'b']) stand.add(text);
+
+  activateDelete(stand, 0, { detail: 1, pointerType: '' });
+
+  assert.equal(stand.rows()[0].span.textContent, 'b');
+  assertRingOnDelete(stand, 0);
+});
+
+test('mouse delete leaves the focus alone until the list is empty', () => {
+  const stand = setup();
+  for (const text of ['a', 'b']) stand.add(text);
+  const mouse = { detail: 1, pointerType: 'mouse' };
+  const logged = stand.focusLog.length;
+
+  activateDelete(stand, 0, mouse);
+  assert.equal(stand.rows().length, 1);
+  assert.equal(stand.focusLog.length, logged, 'a mouse delete must not move the focus');
+
+  activateDelete(stand, 0, mouse);
+  assert.equal(stand.empty.hidden, false);
+  // add() already logged a focus on the field, so a new entry is required.
+  assert.equal(stand.focusLog.length, logged + 1, 'focus must move to the new-task field');
+  assert.ok(stand.focusLog.at(-1).node === stand.input, 'focus must move to the new-task field');
+});
+
+test('without pointerType a delete click falls back to event.detail', () => {
+  const stand = setup();
+  for (const text of ['a', 'b', 'c']) stand.add(text);
+
+  activateDelete(stand, 0, { detail: 0 });
+  assertRingOnDelete(stand, 0);
+
+  const logged = stand.focusLog.length;
+  activateDelete(stand, 0, { detail: 1 });
+  assert.equal(stand.rows().length, 1);
+  assert.equal(stand.focusLog.length, logged, 'detail 1 counts as a pointer');
+});
+
+test('a held Enter on a delete button is ignored', () => {
+  const { list, add, rows } = setup();
+  add('a');
+  const [{ del }] = rows();
+
+  assert.equal(fire(list, 'keydown', { target: del, key: 'Enter', repeat: true }).defaultPrevented, true);
+  assert.equal(fire(list, 'keydown', { target: del, key: 'Enter' }).defaultPrevented, false);
+});
+
+test('the second click of a double click on a delete button is ignored', () => {
+  const stand = setup();
+  for (const text of ['a', 'b']) stand.add(text);
+
+  activateDelete(stand, 0, { detail: 2, pointerType: 'mouse' });
+
+  assert.equal(stand.rows().length, 2);
 });
