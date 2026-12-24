@@ -259,6 +259,7 @@ test('click on a task row focuses its checkbox without scrolling or toggling', (
   list.handlers.click({ target: { matches: () => false, closest: () => label } });
   assert.equal(focused.length, 1);
   assert.equal(focused[0].preventScroll, true);
+  assert.equal(focused[0].focusVisible, false);
   assert.equal(list.children[0].children[0].children[0].checked, false);
 
   // Space on the checkbox fires click too; that focus must be left alone.
@@ -290,5 +291,36 @@ test('keyboard use after a click brings the focus ring back', () => {
     list.handlers[type]();
     list.handlers.change({ target: box() });
     assert.equal(last.focusVisible, visible, `after ${type}`);
+  }
+});
+
+test('inline script toggles the chosen task and restores its focus', () => {
+  const byId = { 'add-form': el('form'), 'new-task': el('input'), 'task-list': el('ul'), empty: el('p') };
+  const { 'add-form': form, 'new-task': input, 'task-list': list } = byId;
+  let ringVisible = false;
+  let last;
+  const create = (tag) => {
+    const node = el(tag);
+    node.matches = (selector) => (selector === ':focus-visible' ? ringVisible : node.type === 'checkbox');
+    node.focus = (options) => { last = { node, options }; };
+    return node;
+  };
+  const boxes = () => list.children.map((li) => li.children[0].children[0]);
+  list.querySelector = (selector) => boxes().find((box) => selector === `input[data-id="${box.dataset.id}"]`) ?? null;
+
+  const context = vm.createContext({ document: { getElementById: (id) => byId[id], createElement: create } });
+  vm.runInContext(logic, context);
+  vm.runInContext(inlineScript, context);
+  for (const text of ['a', 'b']) {
+    input.value = text;
+    form.handlers.submit({ preventDefault() {} });
+  }
+
+  for (const [visible, expected] of [[false, [false, true]], [true, [false, false]]]) {
+    ringVisible = visible;
+    list.handlers.change({ target: boxes()[1] });
+    assert.deepEqual(boxes().map((box) => box.checked), expected);
+    assert.equal(last.node, boxes()[1]);
+    assert.equal(last.options.focusVisible, visible);
   }
 });
