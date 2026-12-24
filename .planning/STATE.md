@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: Add, See and Complete Tasks
-status: executing
-stopped_at: Completed 01-01-PLAN.md
-last_updated: "2026-12-24T16:16:37.924Z"
+status: verifying
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-12-24T16:19:56.536Z"
 last_activity: 2026-12-24
 last_activity_desc: Phase 1 execution started
-state_head: c49456ee38639b0c1748cfadff5a68edd5779ef8
+state_head: 004461c9129ca2aa7c09aa2d7abd3d20fa721ee7
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 2
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-24)
 
 Phase: 1 (Add, See and Complete Tasks) — EXECUTING
 Plan: 2 of 2
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-24 — Phase 1 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -57,6 +57,7 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 01 P01 | 5 min | 2 tasks | 5 files |
+| Phase 01 P02 | 2 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -70,6 +71,8 @@ Progress: [░░░░░░░░░░] 0%
 - [Docs]: Документы в `.planning/` пишутся на русском; заголовки, ключи, ID требований и статусы — на английском (правило в `.claude/CLAUDE.md`)
 - [Phase 01]: addTask возвращает тот же объект state для нестрокового и пустого после trim ввода; id при этом не расходуется
 - [Phase 01]: Enter и кнопка «Добавить» идут одним путём через событие submit; поле очищается и получает фокус при любом исходе
+- [Phase 01]: toggleTask с неизвестным id возвращает тот же объект state (A-1)
+- [Phase 01]: Строка задачи — label на всю ширину; после перерисовки фокус возвращается на чекбокс по id задачи
 
 ### Pending Todos
 
@@ -89,6 +92,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-24T16:16:37.870Z
-Stopped at: Completed 01-01-PLAN.md
+Last session: 2026-12-24T16:19:56.481Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None
