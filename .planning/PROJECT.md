@@ -2,74 +2,75 @@
 
 ## What This Is
 
-A simple single-page todo list in plain HTML/CSS/JS that opens directly in a browser — no build step, no server. It exists primarily as a sandbox for trying out the GSD workflow end to end; the product itself is intentionally small.
+Простой одностраничный список дел на чистом HTML/CSS/JS, который открывается прямо в браузере — без сборки и без сервера. Проект существует прежде всего как песочница для прохождения GSD-процесса от начала до конца; сам продукт намеренно маленький.
 
 ## Core Value
 
-User can add a task, see it in the list, and mark it done — instantly, in a single page opened from disk.
+Пользователь может добавить задачу, увидеть её в списке и отметить выполненной — мгновенно, на одной странице, открытой с диска.
 
 ## Requirements
 
 ### Validated
 
-(None yet — ship to validate)
+(Пока нет — нужно выпустить, чтобы подтвердить)
 
 ### Active
 
-- [ ] User can add a task by typing text and submitting
-- [ ] User can mark a task as done / not done
-- [ ] User can delete a task
-- [ ] User can edit a task's text
-- [ ] User can filter the list: all / active / completed
-- [ ] Logic is separated into `logic.js` and covered by `node --test` tests
+- [ ] Пользователь может добавить задачу, введя текст и отправив его
+- [ ] Пользователь может отметить задачу выполненной / невыполненной
+- [ ] Пользователь может удалить задачу
+- [ ] Пользователь может отредактировать текст задачи
+- [ ] Пользователь может фильтровать список: все / активные / выполненные
+- [ ] Логика вынесена в `logic.js` и покрыта тестами `node --test`
 
 ### Out of Scope
 
-- Persistence (localStorage, files, DB) — user explicitly chose in-memory only; tasks reset on reload
-- Backend / server / accounts — static page is enough for a sandbox
-- Build tooling and frameworks (React, Vite, npm) — plain HTML/CSS/JS chosen to keep it trivial to run
-- Remaining-tasks counter — not selected for v1
-- Due dates, priorities, tags, drag-and-drop reordering — beyond "simple todo"
+- Сохранение данных (localStorage, файлы, БД) — пользователь явно выбрал хранение только в памяти; задачи сбрасываются при перезагрузке
+- Бэкенд / сервер / учётные записи — для песочницы достаточно статической страницы
+- Инструменты сборки и фреймворки (React, Vite, npm) — выбран чистый HTML/CSS/JS, чтобы запуск был тривиальным
+- Счётчик оставшихся задач — не выбран для v1
+- Сроки, приоритеты, теги, перетаскивание — выходит за рамки «простого списка дел»
 
 ## Context
 
-- Greenfield: repo contains only an initial commit.
-- Purpose is to exercise GSD (planning → execution → verification) on a low-risk project, so the process matters more than the feature set.
-- User communicates in Russian; UI language not specified (default to Russian or neutral labels — decide during planning).
+- Новый проект: в репозитории только начальный коммит.
+- Цель — опробовать GSD (планирование → выполнение → проверка) на проекте с низким риском, поэтому процесс важнее набора функций.
+- Пользователь общается на русском; язык интерфейса — русский (PLAT-02). Документы в `.planning/` ведутся на русском (см. `.claude/CLAUDE.md`).
 
 ## Constraints
 
-- **Tech stack**: Plain HTML + CSS + vanilla JavaScript — no dependencies, no build
-- **Structure**: `index.html` (markup/UI) + `logic.js` (pure logic, classic `<script>`, guarded `module.exports` for Node)
-- **Testing**: Node built-in `node --test` only
-- **Runtime**: Must work by opening `index.html` directly in a modern browser (file://)
-- **State**: In-memory only — reload clears tasks (by design)
+- **Tech stack**: Чистый HTML + CSS + ванильный JavaScript — без зависимостей и без сборки
+- **Structure**: `index.html` (разметка/UI) + `logic.js` (чистая логика, классический `<script>`, защищённый `module.exports` для Node) + `style.css` (стили; решение Фазы 1)
+- **Testing**: Только встроенный в Node `node --test`
+- **Runtime**: Должно работать при открытии `index.html` напрямую в современном браузере (file://)
+- **State**: Только в памяти — перезагрузка очищает задачи (так задумано)
 
 ## Key Decisions
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Static web page, vanilla JS | Simplest possible stack for a GSD sandbox | — Pending |
-| No persistence | User choice; keeps scope minimal | — Pending |
-| Features: add, toggle, delete, edit, filter | User-selected v1 scope | — Pending |
-| Logic in separate classic-script `logic.js`, tested with `node --test` | Testable logic without build tooling or ES modules (file:// friendly) | — Pending |
+| Статическая веб-страница, ванильный JS | Самый простой стек для GSD-песочницы | — Pending |
+| Без сохранения данных | Выбор пользователя; минимальный объём | — Pending |
+| Функции: добавление, отметка, удаление, редактирование, фильтр | Объём v1, выбранный пользователем | — Pending |
+| Логика в отдельном `logic.js` (классический скрипт), тесты через `node --test` | Тестируемая логика без сборки и без ES-модулей (работает с file://) | — Pending |
+| Документы `.planning/` на русском, структура на английском | Читаемость для пользователя при сохранении работы парсеров GSD | — Pending |
 
 ## Evolution
 
-This document evolves at phase transitions and milestone boundaries.
+Этот документ обновляется на переходах между фазами и на границах вех.
 
-**After each phase transition** (via `/gsd-transition`):
-1. Requirements invalidated? → Move to Out of Scope with reason
-2. Requirements validated? → Move to Validated with phase reference
-3. New requirements emerged? → Add to Active
-4. Decisions to log? → Add to Key Decisions
-5. "What This Is" still accurate? → Update if drifted
+**После каждого перехода фазы** (через `/gsd-transition`):
+1. Требования стали неактуальны? → Перенести в Out of Scope с причиной
+2. Требования подтверждены? → Перенести в Validated со ссылкой на фазу
+3. Появились новые требования? → Добавить в Active
+4. Есть решения для записи? → Добавить в Key Decisions
+5. «What This Is» всё ещё верно? → Обновить, если разошлось
 
-**After each milestone** (via `/gsd-complete-milestone`):
-1. Full review of all sections
-2. Core Value check — still the right priority?
-3. Audit Out of Scope — reasons still valid?
-4. Update Context with current state
+**После каждой вехи** (через `/gsd-complete-milestone`):
+1. Полный пересмотр всех разделов
+2. Проверка Core Value — это всё ещё главный приоритет?
+3. Аудит Out of Scope — причины всё ещё в силе?
+4. Обновить Context под текущее состояние
 
 ---
-*Last updated: 2026-12-24 after initialization*
+*Last updated: 2026-12-24 — перевод на русский*

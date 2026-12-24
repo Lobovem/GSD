@@ -15,7 +15,7 @@ progress:
 
 See: .planning/PROJECT.md (updated 2026-12-24)
 
-**Core value:** User can add a task, see it in the list, and mark it done — instantly, in a single page opened from disk.
+**Core value:** Пользователь может добавить задачу, увидеть её в списке и отметить выполненной — мгновенно, на одной странице, открытой с диска.
 **Current focus:** Phase 1 — Add, See and Complete Tasks
 
 ## Current Position
@@ -23,7 +23,7 @@ See: .planning/PROJECT.md (updated 2026-12-24)
 Phase: 1 of 3 (Add, See and Complete Tasks)
 Plan: 0 of TBD in current phase
 Status: Ready to plan
-Last activity: 2026-12-24 — Roadmap created (3 phases, 12/12 v1 requirements mapped)
+Last activity: 2026-12-24 — Создан роадмап (3 фазы, 12/12 требований v1 распределены)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -44,17 +44,18 @@ Progress: [░░░░░░░░░░] 0%
 - Last 5 plans: -
 - Trend: -
 
-*Updated after each plan completion*
+*Обновляется после завершения каждого плана*
 
 ## Accumulated Context
 
 ### Decisions
 
-Decisions are logged in PROJECT.md Key Decisions table.
-Recent decisions affecting current work:
+Решения фиксируются в таблице Key Decisions в PROJECT.md.
+Недавние решения, влияющие на текущую работу:
 
-- [Roadmap]: 3 vertical MVP slices (core loop → edit/delete → filter); each phase ships UI wiring in `index.html` + logic in `logic.js` + `node --test` tests
-- [Roadmap]: Cross-cutting PLAT-01, PLAT-02 and TEST-01 are owned by Phase 1 (where the file layout and test harness are set up); Phases 2-3 keep them true by extending the tests and the Russian UI
+- [Roadmap]: 3 вертикальных MVP-среза (основной цикл → редактирование/удаление → фильтр); каждая фаза добавляет UI в `index.html` + логику в `logic.js` + тесты `node --test`
+- [Roadmap]: Сквозные PLAT-01, PLAT-02 и TEST-01 закреплены за Фазой 1 (там создаются структура файлов и тестовая обвязка); Фазы 2–3 поддерживают их, расширяя тесты и русский интерфейс
+- [Docs]: Документы в `.planning/` пишутся на русском; заголовки, ключи, ID требований и статусы — на английском (правило в `.claude/CLAUDE.md`)
 
 ### Pending Todos
 
@@ -66,7 +67,7 @@ None yet.
 
 ## Deferred Items
 
-Items acknowledged and deferred at milestone close, most recent first:
+Пункты, признанные и отложенные при закрытии вехи, новые сверху:
 
 | Category | Item | Status | Deferred At | Milestone |
 |----------|------|--------|-------------|-----------|
@@ -75,5 +76,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-24
-Stopped at: Roadmap and STATE.md created; awaiting roadmap approval
+Stopped at: Роадмап и STATE.md созданы; идёт обсуждение Фазы 1
 Resume file: None

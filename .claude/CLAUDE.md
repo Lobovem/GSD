@@ -68,3 +68,16 @@ Do not make direct repo edits outside a GSD workflow unless the user explicitly 
 > Profile not yet configured. Run `/gsd-profile-user` to generate your developer profile.
 > This section is managed by `generate-claude-profile` -- do not edit manually.
 <!-- GSD:profile-end -->
+
+## Documentation Language
+
+All documents in `.planning/` are written in Russian (prose, descriptions, goals, decisions, success criteria, notes).
+
+Keep in English:
+- Section headings (`## Requirements`, `### Phase 1: ...`, `<decisions>` tags, etc.)
+- Keys and field labels (`**Goal**:`, `**Status:**`, `Phase:`, frontmatter keys)
+- Requirement and decision IDs (`TASK-01`, `D-01`, etc.)
+- Statuses and phase names used by tooling (`Pending`, `Ready to plan`, `Not started`, `passed`)
+- Code, file paths, commands and identifiers
+
+This keeps the GSD tooling's parsers working while the content is readable in Russian.

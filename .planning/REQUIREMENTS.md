@@ -1,63 +1,63 @@
 # Requirements: Simple Todo
 
 **Defined:** 2026-12-24
-**Core Value:** User can add a task, see it in the list, and mark it done — instantly, in a single page opened from disk.
+**Core Value:** Пользователь может добавить задачу, увидеть её в списке и отметить выполненной — мгновенно, на одной странице, открытой с диска.
 
 ## v1 Requirements
 
-Requirements for initial release. Each maps to roadmap phases.
+Требования к первому релизу. Каждое привязано к фазе роадмапа.
 
 ### Tasks
 
-- [ ] **TASK-01**: User can add a task by typing text and pressing Enter or clicking «Добавить»
-- [ ] **TASK-02**: Empty or whitespace-only text is not added as a task
-- [ ] **TASK-03**: User sees all added tasks in the list, in the order they were added
-- [ ] **TASK-04**: User can mark a task done and undo it (checkbox); a done task is visually distinct (struck through)
-- [ ] **TASK-05**: User can delete a task
-- [ ] **TASK-06**: User can edit a task's text by double-clicking it; Enter or blur saves, Esc cancels; clearing the text while editing does not save the edit
+- [ ] **TASK-01**: Пользователь может добавить задачу, введя текст и нажав Enter или кнопку «Добавить»
+- [ ] **TASK-02**: Пустой текст или текст только из пробелов не добавляется как задача
+- [ ] **TASK-03**: Пользователь видит все добавленные задачи в списке в порядке добавления
+- [ ] **TASK-04**: Пользователь может отметить задачу выполненной и снять отметку (чекбокс); выполненная задача визуально отличается (зачёркнута)
+- [ ] **TASK-05**: Пользователь может удалить задачу
+- [ ] **TASK-06**: Пользователь может отредактировать текст задачи двойным кликом; Enter или потеря фокуса сохраняют, Esc отменяет; если при редактировании текст очищен, правка не сохраняется
 
 ### Filters
 
-- [ ] **FILT-01**: User can switch the filter between «Все» / «Активные» / «Выполненные»
-- [ ] **FILT-02**: The active filter is visually highlighted
-- [ ] **FILT-03**: New tasks and status changes are reflected immediately under the current filter
+- [ ] **FILT-01**: Пользователь может переключать фильтр между «Все» / «Активные» / «Выполненные»
+- [ ] **FILT-02**: Активный фильтр визуально выделен
+- [ ] **FILT-03**: Новые задачи и изменения статуса сразу отражаются в текущем фильтре
 
 ### Platform
 
-- [ ] **PLAT-01**: App runs with no dependencies and no build step by opening the file in a modern browser; markup lives in `index.html`, logic lives in a separate `logic.js` loaded as a classic `<script>` (not an ES module)
-- [ ] **PLAT-02**: UI text is in Russian
+- [ ] **PLAT-01**: Приложение работает без зависимостей и без сборки — достаточно открыть файл в современном браузере; разметка в `index.html`, логика в отдельном `logic.js`, подключённом как классический `<script>` (не ES-модуль)
+- [ ] **PLAT-02**: Текст интерфейса на русском
 
 ### Testing
 
-- [ ] **TEST-01**: Logic in `logic.js` is covered by tests using Node's built-in `node --test` (no third-party test libraries); `logic.js` exposes its functions via a guarded `module.exports` so tests can `require` it while the browser ignores the export
+- [ ] **TEST-01**: Логика в `logic.js` покрыта тестами на встроенном в Node `node --test` (без сторонних тестовых библиотек); `logic.js` экспортирует функции через защищённый `module.exports`, чтобы тесты могли сделать `require`, а браузер игнорировал экспорт
 
 ## v2 Requirements
 
-Deferred to future release. Tracked but not in current roadmap.
+Отложено до следующего релиза. Отслеживается, но не входит в текущий роадмап.
 
 ### Tasks
 
-- **TASK-07**: User sees a counter of remaining (active) tasks
+- **TASK-07**: Пользователь видит счётчик оставшихся (активных) задач
 
 ### Persistence
 
-- **PERS-01**: Tasks survive page reload (localStorage)
+- **PERS-01**: Задачи сохраняются после перезагрузки страницы (localStorage)
 
 ## Out of Scope
 
-Explicitly excluded. Documented to prevent scope creep.
+Явно исключено, чтобы не расползался объём.
 
 | Feature | Reason |
 |---------|--------|
-| Persistence (localStorage/files/DB) in v1 | User chose in-memory only; reload clears tasks by design |
-| Backend, server, accounts | Static page is enough for a GSD sandbox |
-| Frameworks, npm, bundlers, ES modules | Must open via file:// with zero tooling |
-| Third-party test libraries | Built-in `node --test` only |
-| Due dates, priorities, tags, drag-and-drop | Beyond "simple todo" |
+| Сохранение данных (localStorage/файлы/БД) в v1 | Пользователь выбрал хранение только в памяти; перезагрузка очищает задачи |
+| Бэкенд, сервер, учётные записи | Для GSD-песочницы достаточно статической страницы |
+| Фреймворки, npm, бандлеры, ES-модули | Должно открываться через file:// без инструментов |
+| Сторонние тестовые библиотеки | Только встроенный `node --test` |
+| Сроки, приоритеты, теги, перетаскивание | Выходит за рамки «простого списка дел» |
 
 ## Traceability
 
-Which phases cover which requirements. Updated during roadmap creation.
+Какие фазы покрывают какие требования. Обновляется при создании роадмапа.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
@@ -79,8 +79,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 - Mapped to phases: 12
 - Unmapped: 0 ✓
 
-Note: PLAT-01, PLAT-02 and TEST-01 are cross-cutting. Each is owned by Phase 1, where the file layout and the `node --test` harness are set up. Phases 2 and 3 keep them true: new logic gets new tests and new UI text is in Russian.
+Примечание: PLAT-01, PLAT-02 и TEST-01 — сквозные. Каждое закреплено за Фазой 1, где создаётся структура файлов и тестовая обвязка `node --test`. Фазы 2 и 3 сохраняют их выполненными: новая логика получает новые тесты, новый текст интерфейса — на русском.
 
 ---
 *Requirements defined: 2026-12-24*
-*Last updated: 2026-12-24 after roadmap creation*
+*Last updated: 2026-12-24 — перевод на русский*
