@@ -56,7 +56,9 @@
     });
 
     // A label click focuses its checkbox and scrolls to it. Focusing it first prevents that jump.
-    list.addEventListener('mouseup', (event) => {
+    // Clicks on the checkbox itself are skipped: Space on it fires click too.
+    list.addEventListener('click', (event) => {
+      if (event.target.matches('input')) return;
       event.target.closest('label')?.querySelector('input').focus({ preventScroll: true, focusVisible: false });
     });
 

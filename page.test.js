@@ -160,7 +160,6 @@ test('index.html renders each task as a label-wrapped checkbox', () => {
     'toggleTask(state, id)',
     "'done'",
   ]);
-  assert.ok(!inlineScript.includes("addEventListener('click'"), 'listen for change, not click');
 
   const doneText = cssRule('.tasks li.done span');
   assert.match(doneText, /text-decoration:\s*line-through/);
@@ -241,16 +240,28 @@ test('inline script adds and toggles a task', () => {
   assert.equal(row().done, true);
 });
 
-test('mouse release on a task row focuses its checkbox without scrolling', () => {
+test('click on a task row focuses its checkbox without scrolling or toggling', () => {
   const byId = { 'add-form': el('form'), 'new-task': el('input'), 'task-list': el('ul'), empty: el('p') };
   const context = vm.createContext({ document: { getElementById: (id) => byId[id], createElement: el } });
   vm.runInContext(logic, context);
   vm.runInContext(inlineScript, context);
 
-  let options;
-  const box = { focus(value) { options = value; } };
-  const label = { querySelector: () => box };
-  byId['task-list'].handlers.mouseup({ target: { closest: () => label } });
+  const { 'add-form': form, 'new-task': input, 'task-list': list } = byId;
+  input.value = 'молоко';
+  form.handlers.submit({ preventDefault() {} });
 
-  assert.equal(options.preventScroll, true);
+  // mouseup also fires for other buttons and for drags that started elsewhere.
+  assert.equal(list.handlers.mouseup, undefined);
+
+  const focused = [];
+  const box = { focus(options) { focused.push(options); } };
+  const label = { querySelector: () => box };
+  list.handlers.click({ target: { matches: () => false, closest: () => label } });
+  assert.equal(focused.length, 1);
+  assert.equal(focused[0].preventScroll, true);
+  assert.equal(list.children[0].children[0].children[0].checked, false);
+
+  // Space on the checkbox fires click too; that focus must be left alone.
+  list.handlers.click({ target: { matches: () => true, closest: () => label } });
+  assert.equal(focused.length, 1);
 });
