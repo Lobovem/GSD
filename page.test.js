@@ -403,6 +403,7 @@ function setup() {
     setFocusVisible(flag) { page.focusVisible = flag; },
     // Focus the browser gave on its own, so it is not logged.
     setActive(node) { page.document.activeElement = node; },
+    active() { return page.document.activeElement; },
     add(text) {
       input.value = text;
       fire(form, 'submit');
@@ -608,6 +609,61 @@ test('the second click of a double click on a delete button is ignored', () => {
   activateDelete(stand, 0, { detail: 2, pointerType: 'mouse' });
 
   assert.equal(stand.rows().length, 2);
+});
+
+// The browser's default action on mousedown: it focuses a button or an input unless a listener prevents it.
+function mouseDown(stand, node, detail) {
+  const event = fire(stand.list, 'mousedown', { target: node, detail, pointerType: 'mouse' });
+  if (!event.defaultPrevented && (node.tag === 'button' || node.tag === 'input')) stand.setActive(node);
+  return event;
+}
+
+// One press of the mouse as the page receives it: mousedown, then click.
+function clickWithMouse(stand, node, detail) {
+  mouseDown(stand, node, detail);
+  fire(stand.list, 'click', { target: node, detail, pointerType: 'mouse' });
+}
+
+// A key press reaches only the focused element; an unprevented keydown on a button activates it.
+function pressOnFocus(stand, key) {
+  const node = stand.active();
+  if (!node?.matches('.task-delete')) return;
+  const event = fire(stand.list, 'keydown', { target: node, key });
+  if (!event.defaultPrevented) fire(stand.list, 'click', { target: node, detail: 0, pointerType: '' });
+}
+
+test('Space or Enter after a double click on a delete button deletes nothing more', () => {
+  for (const key of [' ', 'Enter']) {
+    const stand = setup();
+    for (const text of ['a', 'b', 'c']) stand.add(text);
+    const texts = () => stand.rows().map((row) => row.span.textContent);
+    const logged = stand.focusLog.length;
+
+    clickWithMouse(stand, stand.rows()[0].del, 1);
+    // Row b has moved under the pointer, so the second press lands on its delete button.
+    const { del } = stand.rows()[0];
+    clickWithMouse(stand, del, 2);
+
+    assert.deepEqual(texts(), ['b', 'c']);
+    // This assertion carries the test: with no focused button, pressOnFocus() has nothing to press.
+    assert.ok(stand.active() !== del, 'the second mousedown must not focus the delete button that moved under the pointer');
+    pressOnFocus(stand, key);
+    assert.deepEqual(texts(), ['b', 'c'], `the ${JSON.stringify(key)} key must delete nothing`);
+    assert.equal(stand.focusLog.length, logged, 'a double click must not move the focus');
+  }
+});
+
+test('only the second mousedown of a double click on a delete button is prevented', () => {
+  const stand = setup();
+  stand.add('a');
+  const [{ box, span, del }] = stand.rows();
+
+  for (const [detail, prevented] of [[1, false], [2, true], [3, true]]) {
+    assert.equal(mouseDown(stand, del, detail).defaultPrevented, prevented, `delete button, detail ${detail}`);
+  }
+  for (const target of [span, box]) {
+    assert.equal(mouseDown(stand, target, 2).defaultPrevented, false, target.tag);
+  }
 });
 
 // Opens the editor of a row the way a double click on its text does.
