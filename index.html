@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Список дел</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card">
+    <h1>Список дел</h1>
+    <form id="add-form">
+      <input id="new-task" type="text" maxlength="200" autocomplete="off" autofocus
+             aria-label="Новая задача" placeholder="Новая задача">
+      <button type="submit">Добавить</button>
+    </form>
+    <ul id="task-list" class="tasks"></ul>
+  </main>
+  <script src="logic.js"></script>
+  <script>
+    'use strict';
+
+    let state = createState();
+    const form = document.getElementById('add-form');
+    const input = document.getElementById('new-task');
+    const list = document.getElementById('task-list');
+
+    function render() {
+      const tasks = listTasks(state);
+      list.replaceChildren(...tasks.map((task) => {
+        const li = document.createElement('li');
+        const span = document.createElement('span');
+        span.textContent = task.text;
+        li.append(span);
+        return li;
+      }));
+    }
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      state = addTask(state, input.value);
+      input.value = '';
+      input.focus();
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
