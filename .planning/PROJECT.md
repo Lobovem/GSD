@@ -21,6 +21,7 @@ User can add a task, see it in the list, and mark it done — instantly, in a si
 - [ ] User can delete a task
 - [ ] User can edit a task's text
 - [ ] User can filter the list: all / active / completed
+- [ ] Logic is separated into `logic.js` and covered by `node --test` tests
 
 ### Out of Scope
 
@@ -39,6 +40,8 @@ User can add a task, see it in the list, and mark it done — instantly, in a si
 ## Constraints
 
 - **Tech stack**: Plain HTML + CSS + vanilla JavaScript — no dependencies, no build
+- **Structure**: `index.html` (markup/UI) + `logic.js` (pure logic, classic `<script>`, guarded `module.exports` for Node)
+- **Testing**: Node built-in `node --test` only
 - **Runtime**: Must work by opening `index.html` directly in a modern browser (file://)
 - **State**: In-memory only — reload clears tasks (by design)
 
@@ -49,6 +52,7 @@ User can add a task, see it in the list, and mark it done — instantly, in a si
 | Static web page, vanilla JS | Simplest possible stack for a GSD sandbox | — Pending |
 | No persistence | User choice; keeps scope minimal | — Pending |
 | Features: add, toggle, delete, edit, filter | User-selected v1 scope | — Pending |
+| Logic in separate classic-script `logic.js`, tested with `node --test` | Testable logic without build tooling or ES modules (file:// friendly) | — Pending |
 
 ## Evolution
 
