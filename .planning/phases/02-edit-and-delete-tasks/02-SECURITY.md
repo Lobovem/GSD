@@ -34,6 +34,7 @@ created: "2026-12-24"
 | T-02-05 | Tampering / Elevation of Privilege | openEditor и closeEditor: field.value, span.textContent, aria-label «×» | medium | mitigate | `span.textContent = text` и `setAttribute('aria-label', …)` (index.html:104–105); тест `edited text is shown as text, never as HTML` зелёный | closed |
 | T-02-06 | Tampering (целостность данных) | слушатели blur, Enter и Esc редактора | low | mitigate | Правка закрывается ровно один раз, Esc не сохраняется; после ревью (WR-01, WR-04) заглушка DOM посылает blur при удалении поля, а render() сначала сохраняет открытую правку; тесты `Escape cancels the edit and a later blur does not save it`, `the editor closes only once when Enter is followed by a blur`, `an action that leaves the focus in the editor still shows the saved text` зелёные | closed |
 | T-02-07 | Denial of Service | поле правки | low | accept | `maxlength="200"` на поле правки (index.html:76) и на поле «Новая задача» (index.html:14); остаточный риск принят | closed |
+| T-02-08 | Tampering (целостность данных) | двойной клик по «×» (план 02-03, G-02-1) | medium | mitigate | Отдельный mousedown-слушатель на списке отменяет действие по умолчанию при detail > 1 на .task-delete (коммит 038188f), фокус не уходит на соседнюю «×»; тесты `Space or Enter after a double click on a delete button deletes nothing more` и `only the second mousedown of a double click on a delete button is prevented` зелёные; повтор в Chrome/Edge подтверждён верификатором | closed |
 | T-02-SC | Tampering | установка пакетов | high | mitigate | package.json отсутствует; тесты подключают только `./logic.js`, `node:assert/strict`, `node:fs`, `node:path`, `node:test`, `node:vm` | closed |
 
 *Status: open · closed · open — below high threshold (non-blocking)*
@@ -58,6 +59,7 @@ created: "2026-12-24"
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-12-24 | 8 | 8 | 0 | orchestrator (L1 grep-depth, short-circuit: реестр составлен при планировании, threats_open 0) |
+| 2026-12-24 | 9 | 9 | 0 | orchestrator (L1, после плана закрытия пробела 02-03: добавлена T-02-08) |
 
 ---
 

@@ -31,7 +31,7 @@ created: "2026-12-24"
 
 - **After every task commit:** Run `node --test`
 - **After every plan wave:** Run `node --test`
-- **Before `/gsd-verify-work`:** Full suite must be green (77/77 на момент проверки)
+- **Before `/gsd-verify-work`:** Full suite must be green (79/79 после плана 02-03)
 - **Max feedback latency:** 5 seconds
 
 ---
@@ -46,6 +46,7 @@ created: "2026-12-24"
 | 02-02-02 | 02 | 2 | TASK-06 | T-02-06 | Esc отменяет; blur сохраняет ровно один раз; один редактор | page (node:vm) | `node --test` (`Escape cancels the edit and a later blur does not save it`, `blur saves the edit and leaves the focus where the user went`, `the editor closes only once when Enter is followed by a blur`, `an empty or whitespace-only edit keeps the original text`, `saving on blur keeps the other rows…`, `only one editor is open at a time`) | ✅ | ✅ green |
 | 02-02-03 | 02 | 2 | TASK-06 | T-02-06 | Enter на чекбоксе открывает правку; IME не мешает; выполненная задача остаётся выполненной | page (node:vm) | `node --test` (`Enter on a focused checkbox opens the editor and a held Enter does not`, `Space on a checkbox does not open the editor`, `Enter and Escape during IME composition are ignored by the editor`, `a done task stays done after its text is edited`, `double-clicking a checkbox or a delete button does not open the editor`) | ✅ | ✅ green |
 | 02-REVIEW-FIX | — | — | TASK-05, TASK-06 | T-02-06 | WR-01..WR-04: сохранение открытой правки перед перестройкой, удержание Enter в поле «Новая задача», keyCode 229 | page (node:vm) | `node --test` (`an action that leaves the focus in the editor still shows the saved text`, `deleting the edited task through its hidden button removes its row`, `a held Enter that moved the focus to the new-task field does not add the draft`, `the new-task field blocks only a repeated Enter`) | ✅ | ✅ green |
+| 02-03-01 | 03 | 1 | TASK-05 | T-02-08 | двойной клик по «×» не оставляет скрытый фокус на соседней «×»; Space/Enter после него ничего не удаляет | page (node:vm) | `node --test` (`Space or Enter after a double click on a delete button deletes nothing more`, `only the second mousedown of a double click on a delete button is prevented`) | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
