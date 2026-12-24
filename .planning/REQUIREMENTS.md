@@ -61,12 +61,26 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| TASK-01 | Phase 1 | Pending |
+| TASK-02 | Phase 1 | Pending |
+| TASK-03 | Phase 1 | Pending |
+| TASK-04 | Phase 1 | Pending |
+| TASK-05 | Phase 2 | Pending |
+| TASK-06 | Phase 2 | Pending |
+| FILT-01 | Phase 3 | Pending |
+| FILT-02 | Phase 3 | Pending |
+| FILT-03 | Phase 3 | Pending |
+| PLAT-01 | Phase 1 | Pending |
+| PLAT-02 | Phase 1 | Pending |
+| TEST-01 | Phase 1 | Pending |
 
 **Coverage:**
 - v1 requirements: 12 total
-- Mapped to phases: 0
-- Unmapped: 12 ⚠️
+- Mapped to phases: 12
+- Unmapped: 0 ✓
+
+Note: PLAT-01, PLAT-02 and TEST-01 are cross-cutting. Each is owned by Phase 1, where the file layout and the `node --test` harness are set up. Phases 2 and 3 keep them true: new logic gets new tests and new UI text is in Russian.
 
 ---
 *Requirements defined: 2026-12-24*
-*Last updated: 2026-12-24 after initial definition*
+*Last updated: 2026-12-24 after roadmap creation*
