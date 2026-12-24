@@ -793,3 +793,81 @@ test('edited text is shown as text, never as HTML', () => {
   assert.equal(span.children.length, 0);
   assert.equal(del.getAttribute('aria-label'), 'Удалить задачу: <b>x</b>');
 });
+
+test('Enter on a focused checkbox opens the editor and a held Enter does not', () => {
+  const stand = setup();
+  stand.add('молоко');
+  const [{ box }] = stand.rows();
+
+  const held = fire(stand.list, 'keydown', { target: box, key: 'Enter', repeat: true });
+  assert.equal(held.defaultPrevented, true);
+  assert.ok(stand.rows()[0].field === null, 'a repeated Enter must not open the editor');
+
+  const event = fire(stand.list, 'keydown', { target: box, key: 'Enter' });
+  const [{ field }] = stand.rows();
+  assert.ok(field !== null, 'Enter on the checkbox must open the editor');
+  assert.equal(event.defaultPrevented, true);
+  assert.ok(stand.focusLog.at(-1).node === field, 'focus must move to the editor');
+
+  const before = stand.tasks();
+  field.value = 'кефир';
+  const repeated = fire(stand.list, 'keydown', { target: field, key: 'Enter', repeat: true });
+  assert.equal(repeated.defaultPrevented, true);
+  assert.ok(stand.rows()[0].field === field, 'a repeated Enter must not close the editor');
+  assert.deepEqual(stand.tasks(), before);
+});
+
+test('Space on a checkbox does not open the editor', () => {
+  const stand = setup();
+  stand.add('молоко');
+
+  const event = fire(stand.list, 'keydown', { target: stand.rows()[0].box, key: ' ' });
+
+  assert.equal(event.defaultPrevented, false);
+  assert.ok(stand.rows()[0].field === null);
+});
+
+test('Enter and Escape during IME composition are ignored by the editor', () => {
+  const stand = setup();
+  stand.add('молоко');
+  const field = openRowEditor(stand, 0);
+  const before = stand.tasks();
+  field.value = 'новое';
+
+  for (const key of ['Enter', 'Escape']) {
+    const event = fire(stand.list, 'keydown', { target: field, key, isComposing: true });
+    assert.equal(event.defaultPrevented, false, key);
+    assert.ok(stand.rows()[0].field === field, `${key} must leave the editor open`);
+    assert.deepEqual(stand.tasks(), before, key);
+  }
+
+  fire(stand.list, 'keydown', { target: field, key: 'Enter' });
+  assert.equal(stand.tasks()[0].text, 'новое');
+});
+
+test('a done task stays done after its text is edited', () => {
+  const stand = setup();
+  stand.add('молоко');
+  fire(stand.list, 'change', { target: stand.rows()[0].box });
+  const field = openRowEditor(stand, 0);
+
+  field.value = 'новое';
+  fire(stand.list, 'keydown', { target: field, key: 'Enter' });
+
+  const [{ li, box, span }] = stand.rows();
+  assert.equal(span.textContent, 'новое');
+  assert.equal(li.className, 'done');
+  assert.equal(box.checked, true);
+  assert.equal(stand.tasks()[0].done, true);
+});
+
+test('double-clicking a checkbox or a delete button does not open the editor', () => {
+  const stand = setup();
+  stand.add('молоко');
+  const [{ box, del }] = stand.rows();
+
+  for (const target of [box, del]) {
+    fire(stand.list, 'dblclick', { target });
+    assert.ok(stand.rows()[0].field === null, target.tag);
+  }
+});
