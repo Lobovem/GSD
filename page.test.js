@@ -1,0 +1,126 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const read = (name) => fs.readFileSync(path.join(__dirname, name), 'utf8');
+
+const html = read('index.html');
+const css = read('style.css');
+const logic = read('logic.js');
+
+// The inline script is the only <script> tag without attributes.
+const inlineScript = (html.match(/<script>([\s\S]*?)<\/script>/) || ['', ''])[1];
+
+function assertIncludes(source, fragments) {
+  for (const fragment of fragments) {
+    assert.ok(source.includes(fragment), `missing: ${fragment}`);
+  }
+}
+
+test('index.html wires the add form to logic.js', () => {
+  assertIncludes(html, [
+    '<form id="add-form">',
+    'id="new-task"',
+    '<button type="submit">Добавить</button>',
+    '<ul id="task-list" class="tasks"></ul>',
+    '<script src="logic.js"></script>',
+  ]);
+  assert.ok(
+    html.indexOf('<script src="logic.js"></script>') < html.indexOf('<script>'),
+    'logic.js must be loaded before the inline script',
+  );
+  assertIncludes(inlineScript, [
+    'createState()',
+    'addTask(state, input.value)',
+    'listTasks(state)',
+    'preventDefault()',
+    '.textContent',
+    "addEventListener('submit'",
+    'input.focus()',
+  ]);
+  assert.doesNotMatch(inlineScript, /\b(const|let|var|function)\s+(createState|addTask|listTasks)\b/);
+  assert.doesNotMatch(inlineScript, /\b(async|await|setTimeout)\b/);
+});
+
+test('index.html loads only local resources as classic scripts', () => {
+  assertIncludes(html, ['<link rel="stylesheet" href="style.css">']);
+  assert.doesNotMatch(html, /type\s*=\s*["']?module/i);
+  assert.doesNotMatch(html, /\b(src|href)\s*=\s*["']?\s*(https?:|\/\/)/i);
+  assert.doesNotMatch(css, /@import/i);
+  assert.doesNotMatch(css, /url\(\s*["']?\s*(https?:|\/\/)/i);
+  assert.doesNotMatch(html, /<[^>]*\sstyle\s*=/i);
+});
+
+test('index.html declares Russian UI and UTF-8', () => {
+  assertIncludes(html, [
+    '<html lang="ru">',
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<title>Список дел</title>',
+    '<h1>Список дел</h1>',
+    'placeholder="Новая задача"',
+    'aria-label="Новая задача"',
+    'maxlength="200"',
+    'autocomplete="off"',
+    'autofocus',
+  ]);
+});
+
+test('visible UI text is Russian', () => {
+  const visible = html
+    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/JavaScript/g, ' ');
+
+  assert.doesNotMatch(visible, /[A-Za-z]/);
+  assertIncludes(visible, ['Список дел', 'Добавить']);
+});
+
+test('index.html renders task text only as text, never as HTML', () => {
+  assert.doesNotMatch(html, /(inner|outer)HTML\s*\+?=/);
+  assert.doesNotMatch(html, /insertAdjacentHTML/);
+  assert.doesNotMatch(html, /document\.write/);
+  assert.doesNotMatch(html, /\beval\s*\(/);
+  assert.doesNotMatch(html, /new\s+Function\s*\(/);
+});
+
+test('page code never sends or stores task text', () => {
+  const forbidden = [
+    'fetch',
+    'XMLHttpRequest',
+    'sendBeacon',
+    'WebSocket',
+    'EventSource',
+    'localStorage',
+    'sessionStorage',
+    'indexedDB',
+    'document.cookie',
+  ];
+
+  for (const [name, source] of [['index.html', html], ['logic.js', logic]]) {
+    for (const api of forbidden) {
+      assert.ok(!source.includes(api), `${name} must not use ${api}`);
+    }
+  }
+});
+
+test('logic.js is DOM-free and exports through a guarded module.exports', () => {
+  assertIncludes(logic, ["typeof module !== 'undefined' && module.exports"]);
+  assert.doesNotMatch(logic, /\bdocument\./);
+  assert.doesNotMatch(logic, /\bwindow\./);
+  assert.doesNotMatch(logic, /^\s*(export|import)\b/m);
+});
+
+test('style.css follows the card style contract', () => {
+  assertIncludes(css, ['max-width: 480px', '#F3F4F6', 'system-ui']);
+  assert.doesNotMatch(css, /box-shadow/);
+  assert.doesNotMatch(css, /transition/);
+  assert.doesNotMatch(css, /animation/);
+  assert.doesNotMatch(css, /max-height/);
+  assert.doesNotMatch(css, /overflow(-[xy])?\s*:\s*(auto|scroll)/);
+});
