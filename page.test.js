@@ -171,3 +171,24 @@ test('index.html renders each task as a label-wrapped checkbox', () => {
   assert.match(checkbox, /(?<![-\w])height:\s*16px/);
   assert.match(checkbox, /accent-color:\s*var\(--color-accent\)/);
 });
+
+test('focus returns to the toggled checkbox after re-render', () => {
+  const selector = 'list.querySelector(`input[data-id="${id}"]`)?.focus()';
+
+  assertIncludes(inlineScript, ['toggleTask(state, id)', selector]);
+  assert.ok(
+    inlineScript.indexOf('toggleTask(state, id)') < inlineScript.indexOf(selector),
+    'focus must be restored after the toggle',
+  );
+});
+
+test('style.css draws a visible focus ring', () => {
+  assertIncludes(css, [
+    '#new-task:focus-visible',
+    '#add-form button:focus-visible',
+    '.tasks input[type="checkbox"]:focus-visible',
+    'outline: 2px solid var(--color-accent)',
+    'outline-offset: 4px',
+  ]);
+  assert.doesNotMatch(css, /outline(-style|-width)?\s*:\s*(none|0)(?![.\d])/);
+});

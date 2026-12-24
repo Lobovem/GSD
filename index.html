@@ -60,6 +60,7 @@
       const id = Number(event.target.dataset.id);
       state = toggleTask(state, id);
       render();
+      list.querySelector(`input[data-id="${id}"]`)?.focus();
     });
 
     render();
