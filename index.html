@@ -64,10 +64,29 @@
     });
 
     list.addEventListener('click', (event) => {
-      if (!event.target.matches('.task-delete')) return;
+      // A second click of a double click would delete the row that moved under the pointer.
+      if (!event.target.matches('.task-delete') || event.detail > 1) return;
       const id = Number(event.target.dataset.id);
+      // Both are read before render() replaces the button. A mouse click focuses the button too,
+      // so focus alone does not tell a pointer from a keyboard or a screen reader.
+      const hadFocus = document.activeElement === event.target;
+      const byPointer = typeof event.pointerType === 'string' ? event.pointerType !== '' : event.detail > 0;
+      const index = listTasks(state).findIndex((task) => task.id === id);
+      if (index === -1) return;
       state = deleteTask(state, id);
       render();
+      const tasks = listTasks(state);
+      if (tasks.length === 0) {
+        input.focus();
+      } else if (!byPointer && hadFocus) {
+        const next = tasks[index] ?? tasks[index - 1];
+        list.querySelector(`button[data-id="${next.id}"]`)?.focus({ focusVisible: true });
+      }
+    });
+
+    // A held Enter must not delete one task after another.
+    list.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && event.repeat && event.target.matches('.task-delete')) event.preventDefault();
     });
 
     // After a mouse click :focus-visible stays false even on Space, so keyboard use is tracked here.
