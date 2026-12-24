@@ -87,7 +87,7 @@ Exceptions: none
 | Чекбокс | 16×16px, `margin: 4px 0 0`, `flex: none` |
 | Толщина рамок и разделителей | 1px |
 | Радиус | 4px (поле, кнопка), 8px (карточка) |
-| Кольцо фокуса | `outline: 2px solid #2563EB; outline-offset: 4px` |
+| Кольцо фокуса | `outline: 2px solid #2563EB; outline-offset: 4px` (у поля ввода `outline-offset: 0` — кольцо по границе поля; уточнено пользователем 2026-12-24, коммит `cf981ff`) |
 
 ---
 
