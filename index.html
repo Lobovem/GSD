@@ -141,13 +141,22 @@
 
     list.addEventListener('keydown', (event) => {
       if (editing && event.target === editing.field) {
+        // During IME composition Enter and Escape belong to the composition, not to the edit.
+        if (event.isComposing) return;
         if (event.key === 'Enter' || event.key === 'Escape') {
           event.preventDefault();
+          // A held Enter that opened the editor must not close it at once.
+          if (event.key === 'Enter' && event.repeat) return;
           const { box } = editing;
           closeEditor(event.key === 'Enter');
           box.focus({ preventScroll: true, focusVisible: true });
         }
         return;
+      }
+      // Enter on a checkbox edits its task; Space still toggles it.
+      if (event.key === 'Enter' && event.target.matches('input[type="checkbox"]')) {
+        event.preventDefault();
+        if (!event.repeat) openEditor(Number(event.target.dataset.id));
       }
       // A held Enter must not delete one task after another.
       if (event.key === 'Enter' && event.repeat && event.target.matches('.task-delete')) event.preventDefault();
