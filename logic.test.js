@@ -63,6 +63,9 @@ test('listTasks returns a copy that cannot change the state', () => {
   tasks.splice(0, 1);
 
   assert.deepEqual(listTasks(state), [{ id: 1, text: 'a', done: false }]);
+
+  listTasks(state)[0].done = true;
+  assert.strictEqual(listTasks(state)[0].done, false);
 });
 
 test('addTask ignores empty and whitespace-only text', () => {

@@ -19,7 +19,7 @@ function toggleTask(state, id) {
 }
 
 function listTasks(state) {
-  return state.tasks.slice();
+  return state.tasks.map((task) => ({ ...task }));
 }
 
 if (typeof module !== 'undefined' && module.exports) {
