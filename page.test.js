@@ -649,3 +649,147 @@ test('Enter in the editor saves the trimmed text and focuses the checkbox', () =
   assert.deepEqual({ ...stand.focusLog.at(-1).options }, { preventScroll: true, focusVisible: true });
   assert.equal(stand.tasks()[0].text, 'кефир');
 });
+
+const textsOnPage = (stand) => stand.rows().map((row) => row.span.textContent);
+const taskTexts = (stand) => stand.tasks().map((task) => task.text);
+
+test('Escape cancels the edit and a later blur does not save it', () => {
+  const stand = setup();
+  stand.add('молоко');
+  const [{ box }] = stand.rows();
+  const field = openRowEditor(stand, 0);
+  const before = stand.tasks();
+
+  field.value = 'кефир';
+  const event = fire(stand.list, 'keydown', { target: field, key: 'Escape' });
+
+  assert.ok(stand.rows()[0].field === null, 'Escape must close the editor');
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(stand.rows()[0].span.textContent, 'молоко');
+  assert.equal(stand.rows()[0].span.hidden, false);
+  assert.deepEqual(stand.tasks(), before);
+  assert.ok(stand.focusLog.at(-1).node === box, 'focus must return to the checkbox');
+  assert.equal(stand.focusLog.at(-1).options.focusVisible, true);
+
+  const logged = stand.focusLog.length;
+  fire(field, 'blur');
+  assert.equal(stand.rows()[0].span.textContent, 'молоко');
+  assert.deepEqual(stand.tasks(), before);
+  assert.equal(stand.focusLog.length, logged);
+});
+
+test('blur saves the edit and leaves the focus where the user went', () => {
+  const stand = setup();
+  stand.add('молоко');
+  const field = openRowEditor(stand, 0);
+  const logged = stand.focusLog.length;
+
+  field.value = '  кефир ';
+  fire(field, 'blur');
+
+  assert.ok(stand.rows()[0].field === null, 'blur must close the editor');
+  assert.equal(stand.rows()[0].span.textContent, 'кефир');
+  assert.equal(stand.tasks()[0].text, 'кефир');
+  assert.equal(stand.focusLog.length, logged, 'blur must not move the focus');
+});
+
+test('the editor closes only once when Enter is followed by a blur', () => {
+  const stand = setup();
+  stand.add('молоко');
+  const field = openRowEditor(stand, 0);
+
+  field.value = 'кефир';
+  fire(stand.list, 'keydown', { target: field, key: 'Enter' });
+  field.value = 'сыр';
+  fire(field, 'blur');
+
+  assert.equal(stand.rows()[0].span.textContent, 'кефир');
+  assert.equal(stand.tasks()[0].text, 'кефир');
+});
+
+test('an empty or whitespace-only edit keeps the original text', () => {
+  const stand = setup();
+  stand.add('молоко');
+  const before = stand.tasks();
+  const exits = {
+    Enter: (field) => fire(stand.list, 'keydown', { target: field, key: 'Enter' }),
+    blur: (field) => fire(field, 'blur'),
+  };
+
+  for (const value of ['', '   ', '\u00A0']) {
+    for (const [name, exit] of Object.entries(exits)) {
+      const field = openRowEditor(stand, 0);
+      field.value = value;
+      exit(field);
+
+      const label = `${name} with ${JSON.stringify(value)}`;
+      assert.ok(stand.rows()[0].field === null, label);
+      assert.equal(stand.rows()[0].span.textContent, 'молоко', label);
+      assert.deepEqual(stand.tasks(), before, label);
+    }
+  }
+});
+
+test('saving on blur keeps the other rows so the same click still toggles or deletes', () => {
+  const stand = setup();
+  for (const text of ['a', 'b', 'c']) stand.add(text);
+  const [a, b, c] = stand.rows();
+
+  const fieldA = openRowEditor(stand, 0);
+  fieldA.value = 'A';
+  fire(fieldA, 'blur');
+
+  const [aAfter, bAfter, cAfter] = stand.rows();
+  assert.equal(aAfter.span.textContent, 'A');
+  assert.ok(aAfter.box === a.box, 'the edited row must keep its checkbox');
+  for (const [after, before] of [[bAfter, b], [cAfter, c]]) {
+    assert.ok(after.li === before.li && after.box === before.box && after.del === before.del);
+  }
+  fire(stand.list, 'change', { target: b.box });
+  assert.equal(stand.rows()[1].box.checked, true);
+
+  const fieldC = openRowEditor(stand, 2);
+  fieldC.value = 'C';
+  const del = stand.rows()[1].del;
+  fire(fieldC, 'blur');
+  fire(stand.list, 'click', { target: del, detail: 1 });
+
+  assert.deepEqual(textsOnPage(stand), ['A', 'C']);
+  assert.deepEqual(taskTexts(stand), ['A', 'C']);
+});
+
+test('only one editor is open at a time', () => {
+  const editors = (stand) => stand.rows().filter((row) => row.field !== null);
+
+  // Without a blur first, and with the blur a browser fires before the double click.
+  for (const blurFirst of [false, true]) {
+    const stand = setup();
+    for (const text of ['a', 'b', 'c']) stand.add(text);
+    const fieldB = openRowEditor(stand, 1);
+
+    fieldB.value = 'B';
+    if (blurFirst) fire(fieldB, 'blur');
+    const fieldC = openRowEditor(stand, 2);
+    fire(fieldB, 'blur');
+
+    assert.equal(editors(stand).length, 1, `blurFirst: ${blurFirst}`);
+    assert.ok(stand.rows()[2].field === fieldC, `blurFirst: ${blurFirst}`);
+    assert.equal(stand.rows()[1].span.textContent, 'B');
+    assert.equal(stand.rows()[1].span.hidden, false);
+    assert.deepEqual(taskTexts(stand), ['a', 'B', 'c']);
+  }
+});
+
+test('edited text is shown as text, never as HTML', () => {
+  const stand = setup();
+  stand.add('молоко');
+  const field = openRowEditor(stand, 0);
+
+  field.value = '<b>x</b>';
+  fire(stand.list, 'keydown', { target: field, key: 'Enter' });
+
+  const [{ span, del }] = stand.rows();
+  assert.equal(span.textContent, '<b>x</b>');
+  assert.equal(span.children.length, 0);
+  assert.equal(del.getAttribute('aria-label'), 'Удалить задачу: <b>x</b>');
+});
