@@ -124,3 +124,19 @@ test('style.css follows the card style contract', () => {
   assert.doesNotMatch(css, /max-height/);
   assert.doesNotMatch(css, /overflow(-[xy])?\s*:\s*(auto|scroll)/);
 });
+
+test('index.html shows the empty-state hint and hides it with the hidden attribute', () => {
+  const hint = '<p id="empty" class="empty">Задач пока нет</p>';
+
+  assertIncludes(html, [hint]);
+  assert.ok(html.indexOf('</form>') < html.indexOf(hint), 'hint must follow the form');
+  assert.ok(html.indexOf(hint) < html.indexOf('<ul id="task-list"'), 'hint must precede the list');
+  assert.match(inlineScript, /empty\.hidden\s*=/);
+  assert.match(css, /\[hidden\]\s*\{[^}]*display:\s*none\s*!important/);
+});
+
+test('index.html explains that JavaScript is required', () => {
+  assertIncludes(html, [
+    '<noscript><p>Список дел не работает без JavaScript. Включите JavaScript в браузере и обновите страницу.</p></noscript>',
+  ]);
+});

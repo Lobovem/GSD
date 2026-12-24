@@ -64,3 +64,30 @@ test('listTasks returns a copy that cannot change the state', () => {
 
   assert.deepEqual(listTasks(state), [{ id: 1, text: 'a', done: false }]);
 });
+
+test('addTask ignores empty and whitespace-only text', () => {
+  const state = createState();
+
+  for (const text of ['', '   ', '\t\n', '\u00A0\u00A0']) {
+    assert.strictEqual(addTask(state, text), state, `input ${JSON.stringify(text)}`);
+  }
+});
+
+test('addTask ignores non-string input', () => {
+  const state = createState();
+
+  for (const text of [undefined, null, 42, {}]) {
+    assert.strictEqual(addTask(state, text), state, `input ${String(text)}`);
+  }
+});
+
+test('rejected input does not consume an id', () => {
+  let state = createState();
+
+  for (const text of ['', '   ', undefined]) {
+    state = addTask(state, text);
+  }
+  state = addTask(state, 'a');
+
+  assert.deepEqual(listTasks(state), [{ id: 1, text: 'a', done: false }]);
+});
