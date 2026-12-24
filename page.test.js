@@ -322,6 +322,9 @@ function el(tag, page) {
     },
     remove() {
       if (!this.parentNode) return;
+      blurIfRemoved(page, [this]);
+      // The blur handler may have removed the node already.
+      if (!this.parentNode) return;
       const siblings = this.parentNode.children;
       siblings.splice(siblings.indexOf(this), 1);
       this.parentNode = null;
