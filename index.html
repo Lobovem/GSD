@@ -152,7 +152,8 @@
     list.addEventListener('keydown', (event) => {
       if (editing && event.target === editing.field) {
         // During IME composition Enter and Escape belong to the composition, not to the edit.
-        if (event.isComposing) return;
+        // WebKit can send the composition's closing key with isComposing false and keyCode 229.
+        if (event.isComposing || event.keyCode === 229) return;
         if (event.key === 'Enter' || event.key === 'Escape') {
           event.preventDefault();
           // A held Enter that opened the editor must not close it at once.

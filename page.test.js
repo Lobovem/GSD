@@ -846,11 +846,15 @@ test('Enter and Escape during IME composition are ignored by the editor', () => 
   const before = stand.tasks();
   field.value = 'новое';
 
-  for (const key of ['Enter', 'Escape']) {
-    const event = fire(stand.list, 'keydown', { target: field, key, isComposing: true });
-    assert.equal(event.defaultPrevented, false, key);
-    assert.ok(stand.rows()[0].field === field, `${key} must leave the editor open`);
-    assert.deepEqual(stand.tasks(), before, key);
+  // The second form is WebKit's: the closing keydown can arrive after compositionend.
+  for (const ime of [{ isComposing: true }, { isComposing: false, keyCode: 229 }]) {
+    for (const key of ['Enter', 'Escape']) {
+      const event = fire(stand.list, 'keydown', { target: field, key, ...ime });
+      const label = `${key} with ${JSON.stringify(ime)}`;
+      assert.equal(event.defaultPrevented, false, label);
+      assert.ok(stand.rows()[0].field === field, `${label} must leave the editor open`);
+      assert.deepEqual(stand.tasks(), before, label);
+    }
   }
 
   fire(stand.list, 'keydown', { target: field, key: 'Enter' });
