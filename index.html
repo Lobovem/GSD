@@ -118,6 +118,11 @@
       render();
     });
 
+    input.addEventListener('keydown', (event) => {
+      // A held Enter that moved the focus here must not submit the draft.
+      if (event.key === 'Enter' && event.repeat) event.preventDefault();
+    });
+
     list.addEventListener('click', (event) => {
       // A second click of a double click would delete the row that moved under the pointer.
       if (!event.target.matches('.task-delete') || event.detail > 1) return;

@@ -913,3 +913,35 @@ test('deleting the edited task through its hidden button removes its row', () =>
   assert.deepEqual(taskTexts(stand), ['b']);
   assert.deepEqual(textsOnPage(stand), ['b']);
 });
+
+// Presses Enter in the new-task field: the browser submits the form unless keydown is prevented.
+function enterInNewTask(stand, init) {
+  const event = fire(stand.input, 'keydown', { key: 'Enter', ...init });
+  if (!event.defaultPrevented) fire(stand.form, 'submit');
+  return event;
+}
+
+test('a held Enter that moved the focus to the new-task field does not add the draft', () => {
+  const stand = setup();
+  stand.add('a');
+  stand.input.value = 'draft';
+  activateDelete(stand, 0, { detail: 0, pointerType: '' });
+
+  enterInNewTask(stand, { repeat: true });
+
+  assert.deepEqual(taskTexts(stand), []);
+  assert.equal(stand.input.value, 'draft');
+
+  // A separate press still adds it.
+  enterInNewTask(stand);
+  assert.deepEqual(taskTexts(stand), ['draft']);
+});
+
+test('the new-task field blocks only a repeated Enter', () => {
+  const { input } = setup();
+
+  for (const [key, repeat, prevented] of [['Enter', true, true], ['Enter', false, false], ['a', true, false]]) {
+    const event = fire(input, 'keydown', { key, repeat });
+    assert.equal(event.defaultPrevented, prevented, `${key}, repeat: ${repeat}`);
+  }
+});
