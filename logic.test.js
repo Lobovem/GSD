@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createState, addTask, listTasks } = require('./logic.js');
+const { createState, addTask, listTasks, toggleTask } = require('./logic.js');
 
 test('createState starts with an empty task list', () => {
   assert.deepEqual(listTasks(createState()), []);
@@ -90,4 +90,43 @@ test('rejected input does not consume an id', () => {
   state = addTask(state, 'a');
 
   assert.deepEqual(listTasks(state), [{ id: 1, text: 'a', done: false }]);
+});
+
+const stateWith = (...texts) => texts.reduce((state, text) => addTask(state, text), createState());
+const doneFlags = (state) => listTasks(state).map((task) => task.done);
+
+test('toggleTask flips done only for the task with the given id', () => {
+  assert.strictEqual(typeof toggleTask, 'function', 'logic.js must export toggleTask');
+
+  const after = toggleTask(stateWith('a', 'b'), 2);
+
+  assert.deepEqual(doneFlags(after), [false, true]);
+});
+
+test('toggleTask does not mutate the input state', () => {
+  const before = stateWith('a', 'b');
+  const after = toggleTask(before, 2);
+
+  assert.notStrictEqual(after, before);
+  assert.deepEqual(doneFlags(before), [false, false]);
+});
+
+test('toggleTask twice restores the task to active', () => {
+  const state = stateWith('a', 'b');
+  const twice = toggleTask(toggleTask(state, 2), 2);
+
+  assert.deepEqual(listTasks(twice), listTasks(state));
+  assert.strictEqual(listTasks(twice)[1].done, false);
+});
+
+test('toggleTask keeps insertion order', () => {
+  const after = toggleTask(stateWith('a', 'b', 'c'), 2);
+
+  assert.deepEqual(listTasks(after).map((task) => task.text), ['a', 'b', 'c']);
+});
+
+test('toggleTask with an unknown id returns the same state', () => {
+  const state = stateWith('a');
+
+  assert.strictEqual(toggleTask(state, 999), state);
 });

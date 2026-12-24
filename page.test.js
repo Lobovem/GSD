@@ -41,7 +41,7 @@ test('index.html wires the add form to logic.js', () => {
     "addEventListener('submit'",
     'input.focus()',
   ]);
-  assert.doesNotMatch(inlineScript, /\b(const|let|var|function)\s+(createState|addTask|listTasks)\b/);
+  assert.doesNotMatch(inlineScript, /\b(const|let|var|function)\s+(createState|addTask|listTasks|toggleTask)\b/);
   assert.doesNotMatch(inlineScript, /\b(async|await|setTimeout)\b/);
 });
 
@@ -139,4 +139,35 @@ test('index.html explains that JavaScript is required', () => {
   assertIncludes(html, [
     '<noscript><p>Список дел не работает без JavaScript. Включите JavaScript в браузере и обновите страницу.</p></noscript>',
   ]);
+});
+
+// Body of the rule whose selector is exactly `selector` (no pseudo-class suffix).
+function cssRule(selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = css.match(new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`));
+  assert.ok(match, `missing CSS rule: ${selector}`);
+  return match[1];
+}
+
+test('index.html renders each task as a label-wrapped checkbox', () => {
+  assertIncludes(inlineScript, [
+    "createElement('label')",
+    "createElement('input')",
+    "'checkbox'",
+    'dataset.id',
+    "addEventListener('change'",
+    'toggleTask(state, id)',
+    "'done'",
+  ]);
+  assert.ok(!inlineScript.includes("addEventListener('click'"), 'listen for change, not click');
+
+  const doneText = cssRule('.tasks li.done span');
+  assert.match(doneText, /text-decoration:\s*line-through/);
+  assert.match(doneText, /(?<![-\w])color:\s*var\(--color-text-muted\)/);
+
+  const checkbox = cssRule('.tasks input[type="checkbox"]');
+  assert.match(checkbox, /flex:\s*none/);
+  assert.match(checkbox, /(?<![-\w])width:\s*16px/);
+  assert.match(checkbox, /(?<![-\w])height:\s*16px/);
+  assert.match(checkbox, /accent-color:\s*var\(--color-accent\)/);
 });
