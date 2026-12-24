@@ -4,6 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const read = (name) => fs.readFileSync(path.join(__dirname, name), 'utf8');
 
@@ -191,4 +192,51 @@ test('style.css draws a visible focus ring', () => {
     'outline-offset: 4px',
   ]);
   assert.doesNotMatch(css, /outline(-style|-width)?\s*:\s*(none|0)(?![.\d])/);
+});
+
+// Minimal DOM stand-in: only the members the inline script touches.
+function el(tag) {
+  return {
+    tag,
+    children: [],
+    dataset: {},
+    handlers: {},
+    value: '',
+    className: '',
+    hidden: false,
+    append(...nodes) { this.children.push(...nodes); },
+    replaceChildren(...nodes) { this.children = nodes; },
+    addEventListener(type, fn) { this.handlers[type] = fn; },
+    matches() { return this.type === 'checkbox'; },
+    querySelector() { return null; },
+    focus() {},
+  };
+}
+
+test('inline script adds and toggles a task', () => {
+  const byId = { 'add-form': el('form'), 'new-task': el('input'), 'task-list': el('ul'), empty: el('p') };
+  const context = vm.createContext({ document: { getElementById: (id) => byId[id], createElement: el } });
+  vm.runInContext(logic, context);
+  vm.runInContext(inlineScript, context);
+
+  const { 'add-form': form, 'new-task': input, 'task-list': list, empty } = byId;
+  assert.equal(empty.hidden, false);
+
+  input.value = 'молоко';
+  form.handlers.submit({ preventDefault() {} });
+  assert.equal(input.value, '');
+  assert.equal(empty.hidden, true);
+  assert.equal(list.children.length, 1);
+
+  const row = () => {
+    const [box, span] = list.children[0].children[0].children;
+    return { box, span, done: list.children[0].className === 'done' };
+  };
+  assert.equal(row().span.textContent, 'молоко');
+  assert.equal(row().box.checked, false);
+  assert.equal(row().done, false);
+
+  list.handlers.change({ target: row().box });
+  assert.equal(row().box.checked, true);
+  assert.equal(row().done, true);
 });
