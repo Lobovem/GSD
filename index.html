@@ -27,6 +27,8 @@
     const input = document.getElementById('new-task');
     const list = document.getElementById('task-list');
     const empty = document.getElementById('empty');
+    // The open inline editor and the nodes of its row, or null.
+    let editing = null;
 
     function render() {
       const tasks = listTasks(state);
@@ -53,6 +55,48 @@
         return li;
       }));
       empty.hidden = tasks.length > 0;
+    }
+
+    function openEditor(id) {
+      const box = list.querySelector(`input[data-id="${id}"]`);
+      const span = list.querySelector(`span[data-id="${id}"]`);
+      const del = list.querySelector(`button[data-id="${id}"]`);
+      const task = listTasks(state).find((item) => item.id === id);
+      if (!span || !task) return;
+      const li = span.parentNode;
+      // A long task must not collapse to one line and move the rows below.
+      li.style.minHeight = `${li.offsetHeight}px`;
+      const field = document.createElement('input');
+      field.type = 'text';
+      field.className = 'task-edit';
+      field.value = task.text;
+      field.setAttribute('maxlength', '200');
+      field.setAttribute('autocomplete', 'off');
+      field.setAttribute('aria-label', 'Изменить задачу');
+      // The span stays in the row: it still names the checkbox.
+      span.hidden = true;
+      del.hidden = true;
+      span.after(field);
+      editing = { id, li, box, span, del, field };
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+      field.scrollLeft = field.scrollWidth;
+    }
+
+    // Updates only the edited row, so its checkbox and the other rows stay the same nodes.
+    function closeEditor(save) {
+      if (!editing) return;
+      const { id, li, span, del, field } = editing;
+      // Cleared before the DOM changes, so the editor cannot be closed twice.
+      editing = null;
+      if (save) state = editTask(state, id, field.value);
+      const { text } = listTasks(state).find((task) => task.id === id);
+      span.textContent = text;
+      del.setAttribute('aria-label', `Удалить задачу: ${text}`);
+      span.hidden = false;
+      del.hidden = false;
+      li.style.minHeight = '';
+      field.remove();
     }
 
     form.addEventListener('submit', (event) => {
@@ -84,8 +128,22 @@
       }
     });
 
-    // A held Enter must not delete one task after another.
+    list.addEventListener('dblclick', (event) => {
+      if (!event.target.matches('span')) return;
+      openEditor(Number(event.target.dataset.id));
+    });
+
     list.addEventListener('keydown', (event) => {
+      if (editing && event.target === editing.field) {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          const { box } = editing;
+          closeEditor(true);
+          box.focus({ preventScroll: true, focusVisible: true });
+        }
+        return;
+      }
+      // A held Enter must not delete one task after another.
       if (event.key === 'Enter' && event.repeat && event.target.matches('.task-delete')) event.preventDefault();
     });
 

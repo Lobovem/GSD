@@ -28,6 +28,16 @@ function deleteTask(state, id) {
   return { ...state, tasks: state.tasks.filter((task) => task.id !== id) };
 }
 
+// Empty, blank or unchanged text keeps the same state.
+function editTask(state, id, text) {
+  if (typeof text !== 'string') return state;
+  const trimmed = text.trim();
+  if (trimmed === '') return state;
+  if (!state.tasks.some((task) => task.id === id && task.text !== trimmed)) return state;
+  const tasks = state.tasks.map((task) => (task.id === id ? { ...task, text: trimmed } : task));
+  return { ...state, tasks };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { createState, addTask, listTasks, toggleTask, deleteTask };
+  module.exports = { createState, addTask, listTasks, toggleTask, deleteTask, editTask };
 }
