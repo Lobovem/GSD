@@ -33,15 +33,23 @@
       list.replaceChildren(...tasks.map((task) => {
         const li = document.createElement('li');
         if (task.done) li.className = 'done';
-        const label = document.createElement('label');
         const box = document.createElement('input');
         box.type = 'checkbox';
         box.checked = task.done;
         box.dataset.id = String(task.id);
+        box.setAttribute('aria-labelledby', `task-text-${task.id}`);
         const span = document.createElement('span');
+        span.id = `task-text-${task.id}`;
+        span.dataset.id = String(task.id);
         span.textContent = task.text;
-        label.append(box, span);
-        li.append(label);
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'task-delete';
+        remove.dataset.id = String(task.id);
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', `Удалить задачу: ${task.text}`);
+        remove.setAttribute('title', 'Удалить');
+        li.append(box, span, remove);
         return li;
       }));
       empty.hidden = tasks.length > 0;
@@ -55,11 +63,11 @@
       render();
     });
 
-    // A label click focuses its checkbox and scrolls to it. Focusing it first prevents that jump.
-    // Clicks on the checkbox itself are skipped: Space on it fires click too.
     list.addEventListener('click', (event) => {
-      if (event.target.matches('input')) return;
-      event.target.closest('label')?.querySelector('input').focus({ preventScroll: true, focusVisible: false });
+      if (!event.target.matches('.task-delete')) return;
+      const id = Number(event.target.dataset.id);
+      state = deleteTask(state, id);
+      render();
     });
 
     // After a mouse click :focus-visible stays false even on Space, so keyboard use is tracked here.

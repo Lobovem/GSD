@@ -22,6 +22,12 @@ function listTasks(state) {
   return state.tasks.map((task) => ({ ...task }));
 }
 
+// nextId stays as it is, so ids are never reused.
+function deleteTask(state, id) {
+  if (!state.tasks.some((task) => task.id === id)) return state;
+  return { ...state, tasks: state.tasks.filter((task) => task.id !== id) };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { createState, addTask, listTasks, toggleTask };
+  module.exports = { createState, addTask, listTasks, toggleTask, deleteTask };
 }

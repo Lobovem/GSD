@@ -88,7 +88,8 @@ h1 {
 
 #new-task:focus-visible,
 #add-form button:focus-visible,
-.tasks input[type="checkbox"]:focus-visible {
+.tasks input[type="checkbox"]:focus-visible,
+.task-delete:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 4px;
 }
@@ -103,21 +104,20 @@ h1 {
   list-style: none;
 }
 
-.tasks li + li {
-  border-top: 1px solid var(--color-border-subtle);
-}
-
-.tasks label {
+.tasks li {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   min-height: 40px;
   box-sizing: border-box;
   padding: 8px;
-  cursor: pointer;
 }
 
-.tasks label:hover {
+.tasks li + li {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.tasks li:hover {
   background: var(--color-hover-surface);
 }
 
@@ -136,9 +136,37 @@ h1 {
 }
 
 .tasks span {
+  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+  cursor: text;
+  touch-action: manipulation;
+}
+
+.task-delete {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.task-delete:hover {
+  color: var(--color-text);
+}
+
+.task-delete:focus-visible {
+  color: var(--color-text);
 }
 
 [hidden] {
