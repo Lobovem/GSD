@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createState, addTask, listTasks, toggleTask, deleteTask } = require('./logic.js');
+const { createState, addTask, listTasks, toggleTask, deleteTask, editTask } = require('./logic.js');
 
 test('createState starts with an empty task list', () => {
   assert.deepEqual(listTasks(createState()), []);
@@ -190,4 +190,75 @@ test('deleteTask twice with the same id changes nothing the second time', () => 
   const once = deleteTask(stateWith('a', 'b'), 1);
 
   assert.strictEqual(deleteTask(once, 1), once);
+});
+
+const textsOf = (state) => listTasks(state).map((task) => task.text);
+
+test('editTask replaces the text of the task with the given id', () => {
+  assert.strictEqual(typeof editTask, 'function', 'logic.js must export editTask');
+
+  const after = editTask(stateWith('a', 'b'), 2, 'B');
+
+  assert.deepEqual(textsOf(after), ['a', 'B']);
+});
+
+test('editTask trims the new text at the edges and keeps inner spaces', () => {
+  const state = stateWith('a');
+
+  assert.deepEqual(textsOf(editTask(state, 1, '  новый  текст ')), ['новый  текст']);
+  assert.deepEqual(textsOf(editTask(state, 1, '\u00A0x\u00A0')), ['x']);
+});
+
+test('editTask stores Cyrillic and emoji text unchanged', () => {
+  const after = editTask(stateWith('a'), 1, 'Купить 🍞 и ☕');
+
+  assert.deepEqual(textsOf(after), ['Купить 🍞 и ☕']);
+});
+
+test('editTask keeps the id, position and done status', () => {
+  const after = editTask(toggleTask(stateWith('a', 'b', 'c'), 2), 2, 'B');
+
+  assert.deepEqual(listTasks(after), [
+    { id: 1, text: 'a', done: false },
+    { id: 2, text: 'B', done: true },
+    { id: 3, text: 'c', done: false },
+  ]);
+});
+
+test('editTask does not mutate the input state', () => {
+  const before = stateWith('a', 'b');
+  const after = editTask(before, 1, 'A');
+
+  assert.notStrictEqual(after, before);
+  assert.deepEqual(textsOf(before), ['a', 'b']);
+  assert.strictEqual(before.nextId, 3);
+});
+
+test('editTask ignores empty and whitespace-only text', () => {
+  const state = stateWith('a');
+
+  for (const text of ['', '   ', '\t\n', '\u00A0\u00A0']) {
+    assert.strictEqual(editTask(state, 1, text), state, `input ${JSON.stringify(text)}`);
+  }
+});
+
+test('editTask ignores non-string text', () => {
+  const state = stateWith('a');
+
+  for (const text of [undefined, null, 42, {}]) {
+    assert.strictEqual(editTask(state, 1, text), state, `input ${String(text)}`);
+  }
+});
+
+test('editTask with unchanged text returns the same state', () => {
+  const state = stateWith('a');
+
+  assert.strictEqual(editTask(state, 1, 'a'), state);
+  assert.strictEqual(editTask(state, 1, '  a  '), state);
+});
+
+test('editTask with an unknown id returns the same state', () => {
+  const state = stateWith('a');
+
+  assert.strictEqual(editTask(state, 999, 'x'), state);
 });

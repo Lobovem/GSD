@@ -42,7 +42,7 @@ test('index.html wires the add form to logic.js', () => {
     "addEventListener('submit'",
     'input.focus()',
   ]);
-  assert.doesNotMatch(inlineScript, /\b(const|let|var|function)\s+(createState|addTask|listTasks|toggleTask|deleteTask)\b/);
+  assert.doesNotMatch(inlineScript, /\b(const|let|var|function)\s+(createState|addTask|listTasks|toggleTask|deleteTask|editTask)\b/);
   assert.doesNotMatch(inlineScript, /\b(async|await|setTimeout)\b/);
 });
 
@@ -243,12 +243,43 @@ test('style.css draws a visible focus ring', () => {
     '#add-form button:focus-visible',
     '.tasks input[type="checkbox"]:focus-visible',
     '.task-delete:focus-visible',
+    '.task-edit:focus-visible',
     'outline: 2px solid var(--color-accent)',
     'outline-offset: 4px',
   ]);
   // The text input's ring sits on its border, like a native focus ring.
   assert.match(css, /#new-task:focus-visible\s*\{\s*outline-offset:\s*0;\s*\}/);
   assert.doesNotMatch(css, /outline(-style|-width)?\s*:\s*(none|0)(?![.\d])/);
+});
+
+test('index.html opens an inline editor on double click', () => {
+  assertIncludes(inlineScript, [
+    "addEventListener('dblclick'",
+    'editTask(state, ',
+    "setAttribute('maxlength', '200')",
+    "setAttribute('autocomplete', 'off')",
+    'Изменить задачу',
+    'task-edit',
+    'setSelectionRange',
+    'minHeight',
+  ]);
+  assertDeclarations('.task-edit', [
+    'flex: 1',
+    'min-width: 0',
+    'height: 32px',
+    'box-sizing: border-box',
+    'margin: -4px 0',
+    'padding: 0 8px',
+    'border: 1px solid var(--color-accent)',
+    'border-radius: 4px',
+    'background: var(--color-surface)',
+    'color: var(--color-text)',
+    'font-family: inherit',
+    'font-size: 16px',
+    'line-height: 1.5',
+  ]);
+  assert.doesNotMatch(cssRule('.task-edit'), /text-decoration/);
+  assert.match(css, /\.task-edit:focus-visible\s*\{\s*outline-offset:\s*0;\s*\}/);
 });
 
 // Minimal DOM stand-in: only the members the inline script touches.
@@ -267,6 +298,27 @@ function el(tag, page) {
     children: [],
     parentNode: null,
     handlers: {},
+    style: {},
+    offsetHeight: 64,
+    scrollLeft: 0,
+    scrollWidth: 0,
+    selectionStart: null,
+    selectionEnd: null,
+    after(node) {
+      const siblings = this.parentNode.children;
+      siblings.splice(siblings.indexOf(this) + 1, 0, node);
+      node.parentNode = this.parentNode;
+    },
+    remove() {
+      if (!this.parentNode) return;
+      const siblings = this.parentNode.children;
+      siblings.splice(siblings.indexOf(this), 1);
+      this.parentNode = null;
+    },
+    setSelectionRange(start, end) {
+      this.selectionStart = start;
+      this.selectionEnd = end;
+    },
     append(...nodes) {
       for (const node of nodes) node.parentNode = this;
       this.children.push(...nodes);
@@ -346,7 +398,12 @@ function setup() {
         box: li.children.find((node) => node.tag === 'input' && node.type === 'checkbox'),
         span: li.children.find((node) => node.tag === 'span'),
         del: li.children.find((node) => node.className === 'task-delete'),
+        field: li.children.find((node) => node.className === 'task-edit') ?? null,
       }));
+    },
+    // The inline script's state, copied out of its context so strict equality can compare it.
+    tasks() {
+      return Array.from(vm.runInContext('listTasks(state)', context), (task) => ({ ...task }));
     },
   };
 }
@@ -536,4 +593,59 @@ test('the second click of a double click on a delete button is ignored', () => {
   activateDelete(stand, 0, { detail: 2, pointerType: 'mouse' });
 
   assert.equal(stand.rows().length, 2);
+});
+
+// Opens the editor of a row the way a double click on its text does.
+function openRowEditor(stand, index) {
+  fire(stand.list, 'dblclick', { target: stand.rows()[index].span });
+  return stand.rows()[index].field;
+}
+
+test('double-clicking task text opens an editor with the caret at the end', () => {
+  const stand = setup();
+  stand.add('молоко');
+
+  const field = openRowEditor(stand, 0);
+
+  assert.ok(field, 'the editor must be in the row');
+  const [{ li, box, span, del }] = stand.rows();
+  assert.equal(field.type, 'text');
+  assert.equal(field.className, 'task-edit');
+  assert.equal(field.value, 'молоко');
+  assert.equal(field.getAttribute('maxlength'), '200');
+  assert.equal(field.getAttribute('autocomplete'), 'off');
+  assert.equal(field.getAttribute('aria-label'), 'Изменить задачу');
+  assert.equal(field.getAttribute('placeholder'), null);
+  assert.deepEqual(li.children.map((node) => node.className || node.tag), ['input', 'span', 'task-edit', 'task-delete']);
+  assert.ok(li.children[0] === box && li.children[2] === field);
+  assert.equal(span.hidden, true);
+  assert.equal(del.hidden, true);
+  assert.equal(li.style.minHeight, '64px');
+  assert.ok(stand.focusLog.at(-1).node === field, 'focus must move to the editor');
+  assert.equal(field.selectionStart, 6);
+  assert.equal(field.selectionEnd, 6);
+});
+
+test('Enter in the editor saves the trimmed text and focuses the checkbox', () => {
+  const stand = setup();
+  stand.add('молоко');
+  const [{ box: boxBefore }] = stand.rows();
+  const field = openRowEditor(stand, 0);
+  assert.ok(field, 'the editor must be in the row');
+
+  field.value = '  кефир  ';
+  const event = fire(stand.list, 'keydown', { target: field, key: 'Enter' });
+
+  assert.equal(event.defaultPrevented, true);
+  const [{ li, box, span, del, field: left }] = stand.rows();
+  assert.equal(left, null);
+  assert.equal(span.textContent, 'кефир');
+  assert.equal(span.hidden, false);
+  assert.equal(del.hidden, false);
+  assert.equal(del.getAttribute('aria-label'), 'Удалить задачу: кефир');
+  assert.equal(li.style.minHeight, '');
+  assert.ok(box === boxBefore, 'the row must not be rebuilt');
+  assert.ok(stand.focusLog.at(-1).node === box, 'focus must return to the checkbox');
+  assert.deepEqual({ ...stand.focusLog.at(-1).options }, { preventScroll: true, focusVisible: true });
+  assert.equal(stand.tasks()[0].text, 'кефир');
 });
