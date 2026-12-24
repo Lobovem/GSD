@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: Add, See and Complete Tasks
-status: planning
-stopped_at: Phase 1 planned
-last_updated: "2026-12-24T16:09:02.245Z"
+status: executing
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-12-24T16:16:37.924Z"
 last_activity: 2026-12-24
-last_activity_desc: Создан роадмап (3 фазы, 12/12 требований v1 распределены)
-state_head: d9df51f9d2819cfe0b2cc70f064365e4cc6b377d
+last_activity_desc: Phase 1 execution started
+state_head: c49456ee38639b0c1748cfadff5a68edd5779ef8
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 2
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-12-24)
 
 ## Current Position
 
-Phase: 1 of 3 (Add, See and Complete Tasks)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-12-24 — Создан роадмап (3 фазы, 12/12 требований v1 распределены)
+Phase: 1 (Add, See and Complete Tasks) — EXECUTING
+Plan: 2 of 2
+Status: Ready to execute
+Last activity: 2026-12-24 — Phase 1 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -52,6 +52,11 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: -
 
 *Обновляется после завершения каждого плана*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 01 P01 | 5 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -63,6 +68,8 @@ Progress: [░░░░░░░░░░] 0%
 - [Roadmap]: 3 вертикальных MVP-среза (основной цикл → редактирование/удаление → фильтр); каждая фаза добавляет UI в `index.html` + логику в `logic.js` + тесты `node --test`
 - [Roadmap]: Сквозные PLAT-01, PLAT-02 и TEST-01 закреплены за Фазой 1 (там создаются структура файлов и тестовая обвязка); Фазы 2–3 поддерживают их, расширяя тесты и русский интерфейс
 - [Docs]: Документы в `.planning/` пишутся на русском; заголовки, ключи, ID требований и статусы — на английском (правило в `.claude/CLAUDE.md`)
+- [Phase 01]: addTask возвращает тот же объект state для нестрокового и пустого после trim ввода; id при этом не расходуется
+- [Phase 01]: Enter и кнопка «Добавить» идут одним путём через событие submit; поле очищается и получает фокус при любом исходе
 
 ### Pending Todos
 
@@ -82,6 +89,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-24T16:09:02.185Z
-Stopped at: Phase 1 planned
-Resume file: .planning/phases/01-add-see-and-complete-tasks/01-01-PLAN.md
+Last session: 2026-12-24T16:16:37.870Z
+Stopped at: Completed 01-01-PLAN.md
+Resume file: None
