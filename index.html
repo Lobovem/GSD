@@ -31,6 +31,8 @@
     let editing = null;
 
     function render() {
+      // Rebuilding the rows removes an open editor, and its blur would save after the old text was read.
+      closeEditor(true);
       const tasks = listTasks(state);
       list.replaceChildren(...tasks.map((task) => {
         const li = document.createElement('li');
@@ -96,7 +98,10 @@
       // Cleared before the DOM changes, so the editor cannot be closed twice.
       editing = null;
       if (save) state = editTask(state, id, field.value);
-      const { text } = listTasks(state).find((task) => task.id === id);
+      const saved = listTasks(state).find((task) => task.id === id);
+      // A click() on the hidden button can delete the edited task; render() then drops the row.
+      if (!saved) return;
+      const { text } = saved;
       span.textContent = text;
       del.setAttribute('aria-label', `Удалить задачу: ${text}`);
       span.hidden = false;

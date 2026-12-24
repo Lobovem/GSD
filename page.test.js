@@ -282,6 +282,17 @@ test('index.html opens an inline editor on double click', () => {
   assert.match(css, /\.task-edit:focus-visible\s*\{\s*outline-offset:\s*0;\s*\}/);
 });
 
+// A browser fires blur synchronously while it removes the focused element.
+function blurIfRemoved(page, removed) {
+  const active = page.document.activeElement;
+  for (let node = active; node; node = node.parentNode) {
+    if (!removed.includes(node)) continue;
+    page.document.activeElement = null;
+    fire(active, 'blur');
+    return;
+  }
+}
+
 // Minimal DOM stand-in: only the members the inline script touches.
 function el(tag, page) {
   return {
@@ -324,6 +335,7 @@ function el(tag, page) {
       this.children.push(...nodes);
     },
     replaceChildren(...nodes) {
+      blurIfRemoved(page, this.children);
       this.children = [];
       this.append(...nodes);
     },
@@ -870,4 +882,34 @@ test('double-clicking a checkbox or a delete button does not open the editor', (
     fire(stand.list, 'dblclick', { target });
     assert.ok(stand.rows()[0].field === null, target.tag);
   }
+});
+
+// A click() from a script, an extension or assistive technology does not move the focus first.
+test('an action that leaves the focus in the editor still shows the saved text', () => {
+  const actions = {
+    delete: (stand) => fire(stand.list, 'click', { target: stand.rows()[1].del, detail: 0 }),
+    toggle: (stand) => fire(stand.list, 'change', { target: stand.rows()[1].box }),
+  };
+
+  for (const [name, act] of Object.entries(actions)) {
+    const stand = setup();
+    for (const text of ['a', 'b']) stand.add(text);
+    openRowEditor(stand, 0).value = 'NEW';
+
+    act(stand);
+
+    assert.equal(taskTexts(stand)[0], 'NEW', name);
+    assert.deepEqual(textsOnPage(stand), taskTexts(stand), name);
+  }
+});
+
+test('deleting the edited task through its hidden button removes its row', () => {
+  const stand = setup();
+  for (const text of ['a', 'b']) stand.add(text);
+  openRowEditor(stand, 0);
+
+  fire(stand.list, 'click', { target: stand.rows()[0].del, detail: 0 });
+
+  assert.deepEqual(taskTexts(stand), ['b']);
+  assert.deepEqual(textsOnPage(stand), ['b']);
 });
