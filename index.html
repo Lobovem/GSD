@@ -8,12 +8,14 @@
 </head>
 <body>
   <main class="card">
+    <noscript><p>Список дел не работает без JavaScript. Включите JavaScript в браузере и обновите страницу.</p></noscript>
     <h1>Список дел</h1>
     <form id="add-form">
       <input id="new-task" type="text" maxlength="200" autocomplete="off" autofocus
              aria-label="Новая задача" placeholder="Новая задача">
       <button type="submit">Добавить</button>
     </form>
+    <p id="empty" class="empty">Задач пока нет</p>
     <ul id="task-list" class="tasks"></ul>
   </main>
   <script src="logic.js"></script>
@@ -24,6 +26,7 @@
     const form = document.getElementById('add-form');
     const input = document.getElementById('new-task');
     const list = document.getElementById('task-list');
+    const empty = document.getElementById('empty');
 
     function render() {
       const tasks = listTasks(state);
@@ -34,6 +37,7 @@
         li.append(span);
         return li;
       }));
+      empty.hidden = tasks.length > 0;
     }
 
     form.addEventListener('submit', (event) => {

@@ -5,7 +5,9 @@ function createState() {
 }
 
 function addTask(state, text) {
-  const trimmed = String(text).trim();
+  if (typeof text !== 'string') return state;
+  const trimmed = text.trim();
+  if (trimmed === '') return state;
   const task = { id: state.nextId, text: trimmed, done: false };
   return { tasks: [...state.tasks, task], nextId: state.nextId + 1 };
 }

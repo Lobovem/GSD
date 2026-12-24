@@ -108,3 +108,22 @@ h1 {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+[hidden] {
+  display: none !important;
+}
+
+.empty {
+  margin: 0;
+  padding: 16px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+noscript p {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
