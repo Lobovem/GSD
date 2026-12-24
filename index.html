@@ -66,7 +66,6 @@
       const span = list.querySelector(`span[data-id="${id}"]`);
       const del = list.querySelector(`button[data-id="${id}"]`);
       const task = listTasks(state).find((item) => item.id === id);
-      if (!span || !task) return;
       const li = span.parentNode;
       // A long task must not collapse to one line and move the rows below.
       li.style.minHeight = `${li.offsetHeight}px`;
@@ -132,7 +131,6 @@
       const hadFocus = document.activeElement === event.target;
       const byPointer = typeof event.pointerType === 'string' ? event.pointerType !== '' : event.detail > 0;
       const index = listTasks(state).findIndex((task) => task.id === id);
-      if (index === -1) return;
       state = deleteTask(state, id);
       render();
       const tasks = listTasks(state);
@@ -140,7 +138,7 @@
         input.focus();
       } else if (!byPointer && hadFocus) {
         const next = tasks[index] ?? tasks[index - 1];
-        list.querySelector(`button[data-id="${next.id}"]`)?.focus({ focusVisible: true });
+        list.querySelector(`button[data-id="${next.id}"]`).focus({ focusVisible: true });
       }
     });
 
