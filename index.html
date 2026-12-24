@@ -58,6 +58,8 @@
     }
 
     function openEditor(id) {
+      // Only one editor at a time; a blur has usually saved the previous one already.
+      closeEditor(true);
       const box = list.querySelector(`input[data-id="${id}"]`);
       const span = list.querySelector(`span[data-id="${id}"]`);
       const del = list.querySelector(`button[data-id="${id}"]`);
@@ -76,6 +78,10 @@
       // The span stays in the row: it still names the checkbox.
       span.hidden = true;
       del.hidden = true;
+      // The identity check keeps a late blur of an old field from closing a newer editor.
+      field.addEventListener('blur', () => {
+        if (editing?.field === field) closeEditor(true);
+      });
       span.after(field);
       editing = { id, li, box, span, del, field };
       field.focus();
@@ -135,10 +141,10 @@
 
     list.addEventListener('keydown', (event) => {
       if (editing && event.target === editing.field) {
-        if (event.key === 'Enter') {
+        if (event.key === 'Enter' || event.key === 'Escape') {
           event.preventDefault();
           const { box } = editing;
-          closeEditor(true);
+          closeEditor(event.key === 'Enter');
           box.focus({ preventScroll: true, focusVisible: true });
         }
         return;
