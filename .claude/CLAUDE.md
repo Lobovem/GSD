@@ -11,7 +11,7 @@ A simple single-page todo list in plain HTML/CSS/JS that opens directly in a bro
 ### Constraints
 
 - **Tech stack**: Plain HTML + CSS + vanilla JavaScript — no dependencies, no build
-- **Structure**: `index.html` (markup/UI) + `logic.js` (pure logic, classic `<script>`, guarded `module.exports` for Node)
+- **Structure**: `index.html` (markup/UI) + `style.css` (styles) + `logic.js` (pure logic, classic `<script>`, guarded `module.exports` for Node) + tests `logic.test.js` / `page.test.js` in the repo root
 - **Testing**: Node built-in `node --test` only
 - **Runtime**: Must work by opening `index.html` directly in a modern browser (file://)
 - **State**: In-memory only — reload clears tasks (by design)
