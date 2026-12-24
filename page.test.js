@@ -42,7 +42,7 @@ test('index.html wires the add form to logic.js', () => {
     "addEventListener('submit'",
     'input.focus()',
   ]);
-  assert.doesNotMatch(inlineScript, /\b(const|let|var|function)\s+(createState|addTask|listTasks|toggleTask)\b/);
+  assert.doesNotMatch(inlineScript, /\b(const|let|var|function)\s+(createState|addTask|listTasks|toggleTask|deleteTask)\b/);
   assert.doesNotMatch(inlineScript, /\b(async|await|setTimeout)\b/);
 });
 
@@ -150,16 +150,71 @@ function cssRule(selector) {
   return match[1];
 }
 
-test('index.html renders each task as a label-wrapped checkbox', () => {
+// Every "property: value" pair must be a whole declaration of the rule.
+function assertDeclarations(selector, declarations) {
+  const body = cssRule(selector);
+  for (const declaration of declarations) {
+    const [property, value] = declaration.split(': ');
+    const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    assert.match(body, new RegExp(`(?<![-\\w])${property}:\\s*${escaped}\\s*;`), `${selector} needs ${declaration}`);
+  }
+}
+
+test('index.html renders each task as a checkbox, its text and a delete button', () => {
   assertIncludes(inlineScript, [
-    "createElement('label')",
     "createElement('input')",
+    "createElement('span')",
+    "createElement('button')",
     "'checkbox'",
+    'aria-labelledby',
+    'task-text-',
     'dataset.id',
     "addEventListener('change'",
     'toggleTask(state, id)',
     "'done'",
+    'deleteTask(state, id)',
+    'task-delete',
+    '×',
+    'Удалить задачу: ',
+    "'Удалить'",
   ]);
+  assert.doesNotMatch(inlineScript, /createElement\(\s*['"]label['"]/);
+
+  assertDeclarations('.tasks li', [
+    'display: flex',
+    'align-items: flex-start',
+    'gap: 8px',
+    'min-height: 40px',
+    'box-sizing: border-box',
+    'padding: 8px',
+  ]);
+  assert.doesNotMatch(cssRule('.tasks li'), /cursor/);
+  assert.doesNotMatch(css, /\.tasks\s+label/);
+
+  assertDeclarations('.tasks span', [
+    'flex: 1',
+    'min-width: 0',
+    'overflow-wrap: anywhere',
+    'white-space: pre-wrap',
+    'cursor: text',
+    'touch-action: manipulation',
+  ]);
+  assertDeclarations('.task-delete', [
+    'flex: none',
+    'width: 24px',
+    'height: 24px',
+    'margin: 0',
+    'padding: 0',
+    'border: 0',
+    'border-radius: 4px',
+    'background: transparent',
+    'color: var(--color-text-muted)',
+    'font-size: 24px',
+    'line-height: 1',
+    'cursor: pointer',
+  ]);
+  assertDeclarations('.task-delete:hover', ['color: var(--color-text)']);
+  assertDeclarations('.task-delete:focus-visible', ['color: var(--color-text)']);
 
   const doneText = cssRule('.tasks li.done span');
   assert.match(doneText, /text-decoration:\s*line-through/);
@@ -187,6 +242,7 @@ test('style.css draws a visible focus ring', () => {
     '#new-task:focus-visible',
     '#add-form button:focus-visible',
     '.tasks input[type="checkbox"]:focus-visible',
+    '.task-delete:focus-visible',
     'outline: 2px solid var(--color-accent)',
     'outline-offset: 4px',
   ]);
@@ -196,133 +252,192 @@ test('style.css draws a visible focus ring', () => {
 });
 
 // Minimal DOM stand-in: only the members the inline script touches.
-function el(tag) {
+function el(tag, page) {
   return {
     tag,
-    children: [],
-    dataset: {},
-    handlers: {},
+    id: '',
+    type: '',
     value: '',
+    checked: false,
     className: '',
     hidden: false,
-    append(...nodes) { this.children.push(...nodes); },
-    replaceChildren(...nodes) { this.children = nodes; },
-    addEventListener(type, fn) { this.handlers[type] = fn; },
-    matches() { return this.type === 'checkbox'; },
-    querySelector() { return null; },
-    focus() {},
+    textContent: '',
+    dataset: {},
+    attributes: {},
+    children: [],
+    parentNode: null,
+    handlers: {},
+    append(...nodes) {
+      for (const node of nodes) node.parentNode = this;
+      this.children.push(...nodes);
+    },
+    replaceChildren(...nodes) {
+      this.children = [];
+      this.append(...nodes);
+    },
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    getAttribute(name) { return this.attributes[name] ?? null; },
+    addEventListener(type, fn) { (this.handlers[type] ??= []).push(fn); },
+    matches(selector) {
+      switch (selector) {
+        case 'input[type="checkbox"]': return this.tag === 'input' && this.type === 'checkbox';
+        case '.task-delete': return this.className.split(' ').includes('task-delete');
+        case 'span': return this.tag === 'span';
+        case ':focus-visible': return page.focusVisible;
+        default: throw new Error(`unsupported selector: ${selector}`);
+      }
+    },
+    focus(options) { page.focusLog.push({ node: this, options }); },
+  };
+}
+
+// Calls every listener of this type on the node, as one dispatched event.
+function fire(node, type, init = {}) {
+  const event = {
+    target: node,
+    key: '',
+    repeat: false,
+    isComposing: false,
+    detail: 1,
+    defaultPrevented: false,
+    preventDefault() { this.defaultPrevented = true; },
+    ...init,
+  };
+  for (const handler of node.handlers[type] ?? []) handler(event);
+  return event;
+}
+
+// Runs logic.js and the inline script against a fresh stand-in page.
+function setup() {
+  const page = { focusLog: [], focusVisible: false };
+  const create = (tag) => el(tag, page);
+  const byId = { 'add-form': create('form'), 'new-task': create('input'), 'task-list': create('ul'), empty: create('p') };
+  const { 'add-form': form, 'new-task': input, 'task-list': list, empty } = byId;
+  const descendants = (node) => node.children.flatMap((child) => [child, ...descendants(child)]);
+  list.querySelector = (selector) => {
+    const [, tag, id] = selector.match(/^(\w+)\[data-id="(\d+)"\]$/);
+    return descendants(list).find((node) => node.tag === tag && node.dataset.id === id) ?? null;
+  };
+
+  const context = vm.createContext({ document: { getElementById: (id) => byId[id], createElement: create } });
+  vm.runInContext(logic, context);
+  vm.runInContext(inlineScript, context);
+
+  return {
+    form,
+    input,
+    list,
+    empty,
+    focusLog: page.focusLog,
+    setFocusVisible(flag) { page.focusVisible = flag; },
+    add(text) {
+      input.value = text;
+      fire(form, 'submit');
+    },
+    rows() {
+      return list.children.map((li) => ({
+        li,
+        box: li.children.find((node) => node.tag === 'input' && node.type === 'checkbox'),
+        span: li.children.find((node) => node.tag === 'span'),
+        del: li.children.find((node) => node.className === 'task-delete'),
+      }));
+    },
   };
 }
 
 test('inline script adds and toggles a task', () => {
-  const byId = { 'add-form': el('form'), 'new-task': el('input'), 'task-list': el('ul'), empty: el('p') };
-  const context = vm.createContext({ document: { getElementById: (id) => byId[id], createElement: el } });
-  vm.runInContext(logic, context);
-  vm.runInContext(inlineScript, context);
-
-  const { 'add-form': form, 'new-task': input, 'task-list': list, empty } = byId;
+  const { input, list, empty, add, rows } = setup();
   assert.equal(empty.hidden, false);
 
-  input.value = 'молоко';
-  form.handlers.submit({ preventDefault() {} });
+  add('молоко');
   assert.equal(input.value, '');
   assert.equal(empty.hidden, true);
   assert.equal(list.children.length, 1);
 
   const row = () => {
-    const [box, span] = list.children[0].children[0].children;
-    return { box, span, done: list.children[0].className === 'done' };
+    const { li, box, span } = rows()[0];
+    return { box, span, done: li.className === 'done' };
   };
   assert.equal(row().span.textContent, 'молоко');
   assert.equal(row().box.checked, false);
   assert.equal(row().done, false);
 
-  list.handlers.change({ target: row().box });
+  fire(list, 'change', { target: row().box });
   assert.equal(row().box.checked, true);
   assert.equal(row().done, true);
 });
 
-test('click on a task row focuses its checkbox without scrolling or toggling', () => {
-  const byId = { 'add-form': el('form'), 'new-task': el('input'), 'task-list': el('ul'), empty: el('p') };
-  const context = vm.createContext({ document: { getElementById: (id) => byId[id], createElement: el } });
-  vm.runInContext(logic, context);
-  vm.runInContext(inlineScript, context);
+test('a single click on task text neither toggles nor focuses the checkbox', () => {
+  const { list, focusLog, add, rows } = setup();
+  add('молоко');
+  const [{ box, span }] = rows();
 
-  const { 'add-form': form, 'new-task': input, 'task-list': list } = byId;
-  input.value = 'молоко';
-  form.handlers.submit({ preventDefault() {} });
+  fire(list, 'click', { target: span, detail: 1 });
 
-  // mouseup also fires for other buttons and for drags that started elsewhere.
-  assert.equal(list.handlers.mouseup, undefined);
-
-  const focused = [];
-  const box = { focus(options) { focused.push(options); } };
-  const label = { querySelector: () => box };
-  list.handlers.click({ target: { matches: () => false, closest: () => label } });
-  assert.equal(focused.length, 1);
-  assert.equal(focused[0].preventScroll, true);
-  assert.equal(focused[0].focusVisible, false);
-  assert.equal(list.children[0].children[0].children[0].checked, false);
-
-  // Space on the checkbox fires click too; that focus must be left alone.
-  list.handlers.click({ target: { matches: () => true, closest: () => label } });
-  assert.equal(focused.length, 1);
+  assert.equal(rows().length, 1);
+  assert.equal(rows()[0].box.checked, false);
+  assert.ok(!focusLog.some((entry) => entry.node === box), 'the checkbox must not be focused');
 });
 
 test('keyboard use after a click brings the focus ring back', () => {
-  const byId = { 'add-form': el('form'), 'new-task': el('input'), 'task-list': el('ul'), empty: el('p') };
-  const { 'add-form': form, 'new-task': input, 'task-list': list } = byId;
-  let last;
+  const { list, focusLog, add, rows } = setup();
+  add('молоко');
+
   // After a click the browser keeps reporting :focus-visible as false, even on Space.
-  const create = (tag) => {
-    const node = el(tag);
-    node.matches = (selector) => selector !== ':focus-visible' && node.type === 'checkbox';
-    node.focus = (options) => { last = options; };
-    return node;
-  };
-  const box = () => list.children[0].children[0].children[0];
-  list.querySelector = () => box();
-
-  const context = vm.createContext({ document: { getElementById: (id) => byId[id], createElement: create } });
-  vm.runInContext(logic, context);
-  vm.runInContext(inlineScript, context);
-  input.value = 'молоко';
-  form.handlers.submit({ preventDefault() {} });
-
   for (const [type, visible] of [['mousedown', false], ['keydown', true], ['mousedown', false]]) {
-    list.handlers[type]();
-    list.handlers.change({ target: box() });
-    assert.equal(last.focusVisible, visible, `after ${type}`);
+    fire(list, type, { target: rows()[0].box });
+    fire(list, 'change', { target: rows()[0].box });
+    assert.equal(focusLog.at(-1).options.focusVisible, visible, `after ${type}`);
   }
 });
 
 test('inline script toggles the chosen task and restores its focus', () => {
-  const byId = { 'add-form': el('form'), 'new-task': el('input'), 'task-list': el('ul'), empty: el('p') };
-  const { 'add-form': form, 'new-task': input, 'task-list': list } = byId;
-  let ringVisible = false;
-  let last;
-  const create = (tag) => {
-    const node = el(tag);
-    node.matches = (selector) => (selector === ':focus-visible' ? ringVisible : node.type === 'checkbox');
-    node.focus = (options) => { last = { node, options }; };
-    return node;
-  };
-  const boxes = () => list.children.map((li) => li.children[0].children[0]);
-  list.querySelector = (selector) => boxes().find((box) => selector === `input[data-id="${box.dataset.id}"]`) ?? null;
-
-  const context = vm.createContext({ document: { getElementById: (id) => byId[id], createElement: create } });
-  vm.runInContext(logic, context);
-  vm.runInContext(inlineScript, context);
-  for (const text of ['a', 'b']) {
-    input.value = text;
-    form.handlers.submit({ preventDefault() {} });
-  }
+  const { list, focusLog, setFocusVisible, add, rows } = setup();
+  add('a');
+  add('b');
 
   for (const [visible, expected] of [[false, [false, true]], [true, [false, false]]]) {
-    ringVisible = visible;
-    list.handlers.change({ target: boxes()[1] });
-    assert.deepEqual(boxes().map((box) => box.checked), expected);
-    assert.equal(last.node, boxes()[1]);
-    assert.equal(last.options.focusVisible, visible);
+    setFocusVisible(visible);
+    fire(list, 'change', { target: rows()[1].box });
+    assert.deepEqual(rows().map((row) => row.box.checked), expected);
+    assert.equal(focusLog.at(-1).node, rows()[1].box);
+    assert.equal(focusLog.at(-1).options.focusVisible, visible);
   }
+});
+
+test('clicking the delete button removes only that task', () => {
+  const { list, empty, add, rows } = setup();
+  const texts = () => rows().map((row) => row.span.textContent);
+  const clickDelete = (index) => fire(list, 'click', { target: rows()[index].del, detail: 1 });
+  for (const text of ['a', 'b', 'c']) add(text);
+  fire(list, 'change', { target: rows()[2].box });
+
+  clickDelete(1);
+  assert.deepEqual(texts(), ['a', 'c']);
+  assert.equal(rows()[1].box.checked, true);
+  assert.equal(rows()[1].li.className, 'done');
+  assert.equal(empty.hidden, true);
+
+  clickDelete(0);
+  clickDelete(0);
+  assert.equal(empty.hidden, false);
+  assert.equal(rows().length, 0);
+});
+
+test('each row names its delete button after the task', () => {
+  const { add, rows } = setup();
+  add('молоко');
+  add('<b>x</b>');
+  const [first, second] = rows();
+
+  assert.equal(first.del.type, 'button');
+  assert.equal(first.del.textContent, '×');
+  assert.equal(first.del.getAttribute('aria-label'), 'Удалить задачу: молоко');
+  assert.equal(first.del.getAttribute('title'), 'Удалить');
+  assert.equal(first.del.dataset.id, '1');
+  assert.equal(first.span.id, 'task-text-1');
+  assert.equal(first.span.dataset.id, '1');
+  assert.equal(first.box.getAttribute('aria-labelledby'), 'task-text-1');
+  assert.equal(second.span.textContent, '<b>x</b>');
+  assert.equal(second.del.getAttribute('aria-label'), 'Удалить задачу: <b>x</b>');
 });

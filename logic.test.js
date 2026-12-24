@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createState, addTask, listTasks, toggleTask } = require('./logic.js');
+const { createState, addTask, listTasks, toggleTask, deleteTask } = require('./logic.js');
 
 test('createState starts with an empty task list', () => {
   assert.deepEqual(listTasks(createState()), []);
@@ -132,4 +132,62 @@ test('toggleTask with an unknown id returns the same state', () => {
   const state = stateWith('a');
 
   assert.strictEqual(toggleTask(state, 999), state);
+});
+
+test('deleteTask removes only the task with the given id', () => {
+  assert.strictEqual(typeof deleteTask, 'function', 'logic.js must export deleteTask');
+
+  const after = deleteTask(stateWith('a', 'b', 'c'), 2);
+
+  assert.deepEqual(listTasks(after).map((task) => task.id), [1, 3]);
+  assert.deepEqual(listTasks(after).map((task) => task.text), ['a', 'c']);
+});
+
+test('deleteTask keeps the other task with identical text', () => {
+  const after = deleteTask(stateWith('молоко', 'молоко'), 1);
+
+  assert.deepEqual(listTasks(after), [{ id: 2, text: 'молоко', done: false }]);
+});
+
+test('deleteTask keeps order and done status of the remaining tasks', () => {
+  const after = deleteTask(toggleTask(stateWith('a', 'b', 'c'), 3), 2);
+
+  assert.deepEqual(listTasks(after), [
+    { id: 1, text: 'a', done: false },
+    { id: 3, text: 'c', done: true },
+  ]);
+});
+
+test('deleteTask never reuses ids', () => {
+  const after = deleteTask(stateWith('a', 'b'), 2);
+
+  assert.strictEqual(after.nextId, 3);
+  assert.deepEqual(listTasks(addTask(after, 'c')).map((task) => task.id), [1, 3]);
+});
+
+test('deleteTask does not mutate the input state', () => {
+  const before = stateWith('a', 'b');
+  const after = deleteTask(before, 1);
+
+  assert.notStrictEqual(after, before);
+  assert.deepEqual(listTasks(before).map((task) => task.text), ['a', 'b']);
+  assert.strictEqual(before.nextId, 3);
+});
+
+test('deleteTask with an unknown id returns the same state', () => {
+  const empty = createState();
+  const state = stateWith('a');
+
+  assert.strictEqual(deleteTask(empty, 1), empty);
+  assert.strictEqual(deleteTask(state, 999), state);
+});
+
+test('deleteTask of the last task leaves an empty list', () => {
+  assert.deepEqual(listTasks(deleteTask(stateWith('a'), 1)), []);
+});
+
+test('deleteTask twice with the same id changes nothing the second time', () => {
+  const once = deleteTask(stateWith('a', 'b'), 1);
+
+  assert.strictEqual(deleteTask(once, 1), once);
 });
