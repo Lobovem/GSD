@@ -111,6 +111,12 @@ h1 {
   cursor: pointer;
 }
 
+@media (max-width: 359px) {
+  .filters button {
+    padding: 0 4px;
+  }
+}
+
 .filters button[aria-pressed="true"] {
   background: var(--color-accent);
   color: var(--color-on-accent);

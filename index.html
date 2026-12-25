@@ -66,6 +66,9 @@
         li.append(box, span, remove);
         return li;
       }));
+      if (total === 0) empty.textContent = 'Задач пока нет';
+      else if (currentFilter === 'active') empty.textContent = 'Нет активных задач';
+      else if (currentFilter === 'done') empty.textContent = 'Нет выполненных задач';
       empty.hidden = tasks.length > 0;
       filters.hidden = total === 0;
       for (const button of filterButtons) {
@@ -138,8 +141,9 @@
 
     filters.addEventListener('click', (event) => {
       const value = event.target.dataset.filter;
-      // A click in the gap between the buttons lands on the group itself.
-      if (!value) return;
+      // A click in the gap between the buttons lands on the group itself; a press of the pressed
+      // button changes nothing.
+      if (!value || value === currentFilter) return;
       currentFilter = value;
       render();
     });
