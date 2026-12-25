@@ -54,7 +54,7 @@ main.card
 | Element | Contract |
 |---------|----------|
 | `.filters` | `display: flex`, `flex-wrap: wrap`, `gap: 8px`, `margin: 16px 0 0`; выравнивание по левому краю |
-| Кнопка фильтра | `flex: none` (ширина по тексту), `height: 32px`, `box-sizing: border-box`, `margin: 0`, `padding: 0 8px`, `border: 0`, `border-radius: 4px`, `font-family: inherit`, `font-size: 14px`, `line-height: 1.5`, `cursor: pointer` |
+| Кнопка фильтра | `flex: none` (ширина по тексту), `min-height: 32px` (не фиксированная высота: при увеличенном тексте кнопка растёт, подпись не обрезается), `white-space: nowrap` (подпись в одну строку, переносятся кнопки целиком), `box-sizing: border-box`, `margin: 0`, `padding: 0 8px`, `border: 0`, `border-radius: 4px`, `font-family: inherit`, `font-size: 14px`, `line-height: 1.5`, `cursor: pointer` |
 | Узкий экран (`max-width: 359px`) | `padding: 0 4px` у кнопок фильтра; `gap` остаётся 8px |
 
 - **U-11:** Группа стоит в разметке с атрибутом `hidden` и `aria-pressed="true"` на «Все», поэтому без JavaScript и до первой отрисовки кнопок не видно. Кнопки статичны: `render()` меняет только `aria-pressed` и `hidden`, не пересоздаёт их, и фокус на кнопке сохраняется. Ширина кнопок по тексту, на всю карточку они не растягиваются, чтобы акцентный блок не спорил с «Добавить».
@@ -93,7 +93,7 @@ Exceptions: новых нет (U-03 из Фазы 2 действует по-пр
 
 | Property | Value |
 |----------|-------|
-| Кнопка фильтра | высота 32px, радиус 4px, без рамки |
+| Кнопка фильтра | высота не меньше 32px (`min-height`), радиус 4px, без рамки |
 | Кольцо фокуса кнопки фильтра | `outline: 2px solid #2563EB; outline-offset: 4px` — тот же токен (D-29); выходит за кнопку на 6px и помещается в `gap` 8px |
 
 ---
