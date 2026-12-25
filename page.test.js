@@ -1146,7 +1146,7 @@ test('the empty view names the filter when no task matches', () => {
   assert.equal(stand.empty.hidden, true);
 });
 
-test('the filter group hides with the last task and keeps the chosen filter', () => {
+test('the filter group hides with the last task and resets the filter to all', () => {
   const stand = setup();
   stand.add('a');
   fire(stand.list, 'change', { target: stand.rows()[0].box });
@@ -1159,9 +1159,9 @@ test('the filter group hides with the last task and keeps the chosen filter', ()
   const logged = stand.focusLog.length;
   stand.add('b');
   assert.equal(stand.filters.hidden, false);
-  assert.deepEqual(stand.pressed(), ['done']);
-  assert.equal(stand.rows().length, 0);
-  assert.equal(stand.empty.textContent, 'Нет выполненных задач');
+  assert.deepEqual(stand.pressed(), ['all']);
+  assert.deepEqual(textsOnPage(stand), ['b']);
+  assert.equal(stand.empty.hidden, true);
   assert.ok(stand.focusLog.length > logged, 'adding must focus the new-task field');
   assert.ok(stand.focusLog.at(-1).node === stand.input, 'adding must focus the new-task field');
 });

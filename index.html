@@ -43,6 +43,8 @@
       // Rebuilding the rows removes an open editor, and its blur would save after the old text was read.
       closeEditor(true);
       const total = listTasks(state).length;
+      // With no tasks left the bar hides, so the next task must not land in a hidden filter.
+      if (total === 0) currentFilter = 'all';
       const tasks = filterTasks(state, currentFilter);
       list.replaceChildren(...tasks.map((task) => {
         const li = document.createElement('li');
