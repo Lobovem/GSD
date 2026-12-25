@@ -131,8 +131,14 @@ test('style.css follows the card style contract', () => {
   assert.doesNotMatch(css, /overflow(-[xy])?\s*:\s*(auto|scroll)/);
 });
 
-test('style.css paints the add button dark blue and keeps the accent elsewhere', () => {
-  assertIncludes(css, ['--color-primary-button: #1E40AF', '--color-primary-button-hover: #1E3A8A']);
+test('style.css uses a green palette with a dark green add button', () => {
+  // White text keeps at least 4.5:1 on every green fill.
+  assertIncludes(css, [
+    '--color-accent: #15803D',
+    '--color-accent-hover: #166534',
+    '--color-primary-button: #166534',
+    '--color-primary-button-hover: #14532D',
+  ]);
   assertDeclarations('#add-form button', [
     'border: 1px solid var(--color-primary-button)',
     'background: var(--color-primary-button)',
