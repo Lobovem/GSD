@@ -1244,3 +1244,156 @@ test('style.css keeps the filter buttons on one line from 320px', () => {
   assert.match(css, /@media\s*\(max-width:\s*359px\)\s*\{\s*\.filters button\s*\{\s*padding:\s*0 4px;\s*\}\s*\}/);
   assertDeclarations('.filters', ['flex-wrap: wrap']);
 });
+
+// Toggles a checkbox the way a browser does: a click, then change unless the click was prevented.
+function toggleWith(stand, node, how, detail = 1) {
+  let init = { detail: 0, pointerType: '' };
+  if (how === 'keyboard') {
+    stand.setActive(node);
+    fire(stand.list, 'keydown', { target: node, key: ' ' });
+  } else {
+    init = { detail, pointerType: 'mouse' };
+    mouseDown(stand, node, detail);
+  }
+  const click = fire(stand.list, 'click', { target: node, ...init });
+  if (!click.defaultPrevented) fire(stand.list, 'change', { target: node });
+  return click;
+}
+
+const filterButton = (stand, value) => stand.filters.children.find((button) => button.dataset.filter === value);
+
+function assertRingOn(stand, node, message) {
+  const last = stand.focusLog.at(-1);
+  assert.ok(last.node === node, message);
+  assert.equal(last.options?.focusVisible, true, message);
+}
+
+test('keyboard toggle that hides a row focuses the next checkbox, then the previous one, then the pressed filter', () => {
+  const stand = setup();
+  for (const text of ['a', 'b', 'c']) stand.add(text);
+  stand.filter('active');
+
+  toggleWith(stand, stand.rows()[1].box, 'keyboard');
+  assert.deepEqual(textsOnPage(stand), ['a', 'c']);
+  assertRingOn(stand, stand.rows()[1].box, 'focus must move to the next checkbox');
+
+  toggleWith(stand, stand.rows()[1].box, 'keyboard');
+  assert.deepEqual(textsOnPage(stand), ['a']);
+  assertRingOn(stand, stand.rows()[0].box, 'focus must move to the previous checkbox');
+
+  toggleWith(stand, stand.rows()[0].box, 'keyboard');
+  assert.deepEqual(textsOnPage(stand), []);
+  assertRingOn(stand, filterButton(stand, 'active'), 'focus must move to the pressed filter');
+});
+
+test('mouse toggle that hides a row moves the focus only when no row is left', () => {
+  const stand = setup();
+  for (const text of ['a', 'b']) stand.add(text);
+  stand.filter('active');
+  const logged = stand.focusLog.length;
+
+  toggleWith(stand, stand.rows()[0].box, 'mouse', 1);
+  assert.deepEqual(textsOnPage(stand), ['b']);
+  assert.equal(stand.focusLog.length, logged, 'a mouse toggle must not move the focus while rows remain');
+
+  toggleWith(stand, stand.rows()[0].box, 'mouse', 1);
+  assert.deepEqual(textsOnPage(stand), []);
+  const last = stand.focusLog.at(-1);
+  assert.ok(last.node === filterButton(stand, 'active'), 'focus must move to the pressed filter');
+  assert.equal(last.options.focusVisible, false);
+});
+
+test('keyboard delete under a filter moves the focus along visible rows, then to the pressed filter', () => {
+  const stand = setup();
+  for (const text of ['a', 'b', 'c', 'd']) stand.add(text);
+  fire(stand.list, 'change', { target: stand.rows()[1].box });
+  stand.filter('active');
+  const keyboard = { detail: 0, pointerType: '' };
+
+  activateDelete(stand, 1, keyboard);
+  assert.deepEqual(textsOnPage(stand), ['a', 'd']);
+  assertRingOnDelete(stand, 1);
+
+  activateDelete(stand, 1, keyboard);
+  assert.deepEqual(textsOnPage(stand), ['a']);
+  assertRingOnDelete(stand, 0);
+
+  activateDelete(stand, 0, keyboard);
+  assert.deepEqual(textsOnPage(stand), []);
+  assert.deepEqual(taskTexts(stand), ['b']);
+  assertRingOn(stand, filterButton(stand, 'active'), 'focus must move to the pressed filter');
+  assert.equal(stand.filters.hidden, false);
+
+  stand.filter('done');
+  const logged = stand.focusLog.length;
+  activateDelete(stand, 0, keyboard);
+  assert.deepEqual(taskTexts(stand), []);
+  assert.ok(stand.focusLog.length > logged, 'focus must move to the new-task field');
+  assert.ok(stand.focusLog.at(-1).node === stand.input, 'focus must move to the new-task field');
+});
+
+test('mouse delete under a filter leaves the focus alone while tasks remain', () => {
+  const stand = setup();
+  for (const text of ['a', 'b']) stand.add(text);
+  fire(stand.list, 'change', { target: stand.rows()[1].box });
+  stand.filter('active');
+  const logged = stand.focusLog.length;
+
+  activateDelete(stand, 0, { detail: 1, pointerType: 'mouse' });
+
+  assert.deepEqual(textsOnPage(stand), []);
+  assert.deepEqual(taskTexts(stand), ['b']);
+  assert.equal(stand.focusLog.length, logged, 'a mouse delete must not move the focus');
+});
+
+test('the second click of a double click on a checkbox under a filter is ignored', () => {
+  // One press of the mouse on a checkbox, with both events kept for the assertions.
+  const press = (stand, box, detail) => {
+    const down = mouseDown(stand, box, detail);
+    const click = fire(stand.list, 'click', { target: box, detail, pointerType: 'mouse' });
+    if (!click.defaultPrevented) fire(stand.list, 'change', { target: box });
+    return [down.defaultPrevented, click.defaultPrevented];
+  };
+
+  for (const filter of ['active', 'done']) {
+    const stand = setup();
+    for (const text of ['a', 'b', 'c']) stand.add(text);
+    if (filter === 'done') {
+      for (const index of [0, 1, 2]) fire(stand.list, 'change', { target: stand.rows()[index].box });
+    }
+    stand.filter(filter);
+
+    assert.deepEqual(press(stand, stand.rows()[0].box, 1), [false, false], filter);
+    assert.deepEqual(textsOnPage(stand), ['b', 'c'], filter);
+
+    // Row b has moved under the pointer, so the second press lands on its checkbox.
+    const { box } = stand.rows()[0];
+    const before = stand.tasks();
+    assert.deepEqual(press(stand, box, 2), [true, true], filter);
+    assert.deepEqual(textsOnPage(stand), ['b', 'c'], filter);
+    assert.deepEqual(stand.tasks(), before, filter);
+    assert.ok(stand.active() !== box, `${filter}: the neighbouring checkbox must not take the focus`);
+  }
+
+  // Under "all" the row stays, so a double click still toggles the task twice.
+  const stand = setup();
+  stand.add('a');
+  assert.deepEqual(press(stand, stand.rows()[0].box, 1), [false, false]);
+  assert.equal(stand.tasks()[0].done, true);
+  assert.deepEqual(press(stand, stand.rows()[0].box, 2), [false, false]);
+  assert.equal(stand.tasks()[0].done, false);
+});
+
+test('a toggle with no click before it counts as a non-pointer toggle', () => {
+  const stand = setup();
+  for (const text of ['a', 'b', 'c']) stand.add(text);
+  stand.filter('active');
+  const logged = stand.focusLog.length;
+
+  toggleWith(stand, stand.rows()[0].box, 'mouse', 1);
+  assert.equal(stand.focusLog.length, logged);
+
+  fire(stand.list, 'change', { target: stand.rows()[0].box });
+  assert.deepEqual(textsOnPage(stand), ['c']);
+  assertRingOn(stand, stand.rows()[0].box, 'the earlier mouse click must not count for this change');
+});
