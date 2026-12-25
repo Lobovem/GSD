@@ -160,12 +160,14 @@ function assertDeclarations(selector, declarations) {
   }
 }
 
-test('index.html renders each task as a checkbox, its text and a delete button', () => {
+test('index.html renders each task as a checkbox, its label, an edit button and a delete button', () => {
   assertIncludes(inlineScript, [
     "createElement('input')",
-    "createElement('span')",
+    "createElement('label')",
     "createElement('button')",
     "'checkbox'",
+    'htmlFor',
+    'task-box-',
     'aria-labelledby',
     'task-text-',
     'dataset.id',
@@ -174,11 +176,14 @@ test('index.html renders each task as a checkbox, its text and a delete button',
     "'done'",
     'deleteTask(state, id)',
     'task-delete',
+    'task-edit-button',
     '×',
+    '✎',
     'Удалить задачу: ',
     "'Удалить'",
+    'Изменить задачу: ',
+    "'Изменить'",
   ]);
-  assert.doesNotMatch(inlineScript, /createElement\(\s*['"]label['"]/);
 
   assertDeclarations('.tasks li', [
     'display: flex',
@@ -189,17 +194,17 @@ test('index.html renders each task as a checkbox, its text and a delete button',
     'padding: 8px',
   ]);
   assert.doesNotMatch(cssRule('.tasks li'), /cursor/);
-  assert.doesNotMatch(css, /\.tasks\s+label/);
+  assert.doesNotMatch(css, /\.tasks\s+span|\.tasks li\.done span/);
 
-  assertDeclarations('.tasks span', [
+  assertDeclarations('.tasks label', [
     'flex: 1',
     'min-width: 0',
     'overflow-wrap: anywhere',
     'white-space: pre-wrap',
-    'cursor: text',
+    'cursor: pointer',
     'touch-action: manipulation',
   ]);
-  assertDeclarations('.task-delete', [
+  const rowButton = [
     'flex: none',
     'width: 24px',
     'height: 24px',
@@ -209,14 +214,16 @@ test('index.html renders each task as a checkbox, its text and a delete button',
     'border-radius: 4px',
     'background: transparent',
     'color: var(--color-text-muted)',
-    'font-size: 24px',
     'line-height: 1',
     'cursor: pointer',
-  ]);
-  assertDeclarations('.task-delete:hover', ['color: var(--color-text)']);
-  assertDeclarations('.task-delete:focus-visible', ['color: var(--color-text)']);
+  ];
+  for (const [selector, size] of [['.task-delete', '24px'], ['.task-edit-button', '18px']]) {
+    assertDeclarations(selector, [...rowButton, `font-size: ${size}`]);
+    assertDeclarations(`${selector}:hover`, ['color: var(--color-text)']);
+    assertDeclarations(`${selector}:focus-visible`, ['color: var(--color-text)']);
+  }
 
-  const doneText = cssRule('.tasks li.done span');
+  const doneText = cssRule('.tasks li.done label');
   assert.match(doneText, /text-decoration:\s*line-through/);
   assert.match(doneText, /(?<![-\w])color:\s*var\(--color-text-muted\)/);
 
@@ -306,9 +313,8 @@ test('style.css draws a visible focus ring', () => {
   assert.doesNotMatch(css, /outline(-style|-width)?\s*:\s*(none|0)(?![.\d])/);
 });
 
-test('index.html opens an inline editor on double click', () => {
+test('index.html opens an inline editor from the edit button', () => {
   assertIncludes(inlineScript, [
-    "addEventListener('dblclick'",
     'editTask(state, ',
     "setAttribute('maxlength', '200')",
     "setAttribute('autocomplete', 'off')",
@@ -317,6 +323,7 @@ test('index.html opens an inline editor on double click', () => {
     'setSelectionRange',
     'minHeight',
   ]);
+  assert.doesNotMatch(inlineScript, /dblclick/);
   assertDeclarations('.task-edit', [
     'flex: 1',
     'min-width: 0',
@@ -356,6 +363,7 @@ function el(tag, page) {
     value: '',
     checked: false,
     className: '',
+    htmlFor: '',
     hidden: false,
     textContent: '',
     dataset: {},
@@ -403,7 +411,8 @@ function el(tag, page) {
       switch (selector) {
         case 'input[type="checkbox"]': return this.tag === 'input' && this.type === 'checkbox';
         case '.task-delete': return this.className.split(' ').includes('task-delete');
-        case 'span': return this.tag === 'span';
+        case '.task-edit-button': return this.className.split(' ').includes('task-edit-button');
+        case 'label': return this.tag === 'label';
         case ':focus-visible': return page.focusVisible;
         default: throw new Error(`unsupported selector: ${selector}`);
       }
@@ -457,8 +466,9 @@ function setup() {
   const { 'add-form': form, 'new-task': input, 'task-list': list, empty } = byId;
   const descendants = (node) => node.children.flatMap((child) => [child, ...descendants(child)]);
   list.querySelector = (selector) => {
-    const [, tag, id] = selector.match(/^(\w+)\[data-id="(\d+)"\]$/);
-    return descendants(list).find((node) => node.tag === tag && node.dataset.id === id) ?? null;
+    const [, tag, name, id] = selector.match(/^(?:(\w+)|\.([\w-]+))\[data-id="(\d+)"\]$/);
+    return descendants(list).find((node) => node.dataset.id === id
+      && (tag ? node.tag === tag : node.className.split(' ').includes(name))) ?? null;
   };
 
   const context = vm.createContext({ document: page.document });
@@ -494,7 +504,8 @@ function setup() {
       return list.children.map((li) => ({
         li,
         box: li.children.find((node) => node.tag === 'input' && node.type === 'checkbox'),
-        span: li.children.find((node) => node.tag === 'span'),
+        label: li.children.find((node) => node.tag === 'label'),
+        edit: li.children.find((node) => node.className === 'task-edit-button'),
         del: li.children.find((node) => node.className === 'task-delete'),
         field: li.children.find((node) => node.className === 'task-edit') ?? null,
       }));
@@ -516,10 +527,10 @@ test('inline script adds and toggles a task', () => {
   assert.equal(list.children.length, 1);
 
   const row = () => {
-    const { li, box, span } = rows()[0];
-    return { box, span, done: li.className === 'done' };
+    const { li, box, label } = rows()[0];
+    return { box, label, done: li.className === 'done' };
   };
-  assert.equal(row().span.textContent, 'молоко');
+  assert.equal(row().label.textContent, 'молоко');
   assert.equal(row().box.checked, false);
   assert.equal(row().done, false);
 
@@ -528,16 +539,20 @@ test('inline script adds and toggles a task', () => {
   assert.equal(row().done, true);
 });
 
-test('a single click on task text neither toggles nor focuses the checkbox', () => {
-  const { list, focusLog, add, rows } = setup();
-  add('молоко');
-  const [{ box, span }] = rows();
+test('a click on the task label toggles the task and keeps the focus on its checkbox', () => {
+  const stand = setup();
+  stand.add('молоко');
+  assert.equal(stand.rows()[0].label?.tag, 'label', 'the task text must be a label');
 
-  fire(list, 'click', { target: span, detail: 1 });
+  assert.deepEqual(clickLabel(stand, stand.rows()[0].label, 1), [false, false]);
 
-  assert.equal(rows().length, 1);
-  assert.equal(rows()[0].box.checked, false);
-  assert.ok(!focusLog.some((entry) => entry.node === box), 'the checkbox must not be focused');
+  const [{ li, box }] = stand.rows();
+  assert.equal(box.checked, true);
+  assert.equal(li.className, 'done');
+  assert.equal(stand.tasks()[0].done, true);
+  const last = stand.focusLog.at(-1);
+  assert.ok(last.node === box, 'focus must stay on the checkbox of the row');
+  assert.equal(last.options.focusVisible, false);
 });
 
 test('keyboard use after a click brings the focus ring back', () => {
@@ -568,7 +583,7 @@ test('inline script toggles the chosen task and restores its focus', () => {
 
 test('clicking the delete button removes only that task', () => {
   const { list, empty, add, rows } = setup();
-  const texts = () => rows().map((row) => row.span.textContent);
+  const texts = () => rows().map((row) => row.label.textContent);
   const clickDelete = (index) => fire(list, 'click', { target: rows()[index].del, detail: 1 });
   for (const text of ['a', 'b', 'c']) add(text);
   fire(list, 'change', { target: rows()[2].box });
@@ -585,21 +600,33 @@ test('clicking the delete button removes only that task', () => {
   assert.equal(rows().length, 0);
 });
 
-test('each row names its delete button after the task', () => {
+test('each row names its edit and delete buttons after the task', () => {
   const { add, rows } = setup();
   add('молоко');
   add('<b>x</b>');
   const [first, second] = rows();
 
+  assert.deepEqual(first.li.children.map((node) => node.className || node.tag), ['input', 'label', 'task-edit-button', 'task-delete']);
+  assert.equal(first.box.id, 'task-box-1');
+  assert.equal(first.box.getAttribute('aria-labelledby'), 'task-text-1');
+  assert.equal(first.label.id, 'task-text-1');
+  assert.equal(first.label.htmlFor, 'task-box-1');
+  assert.equal(first.label.dataset.id, '1');
+  assert.equal(first.label.textContent, 'молоко');
+  assert.equal(first.edit.type, 'button');
+  assert.equal(first.edit.className, 'task-edit-button');
+  assert.equal(first.edit.textContent, '✎');
+  assert.equal(first.edit.getAttribute('aria-label'), 'Изменить задачу: молоко');
+  assert.equal(first.edit.getAttribute('title'), 'Изменить');
+  assert.equal(first.edit.dataset.id, '1');
   assert.equal(first.del.type, 'button');
   assert.equal(first.del.textContent, '×');
   assert.equal(first.del.getAttribute('aria-label'), 'Удалить задачу: молоко');
   assert.equal(first.del.getAttribute('title'), 'Удалить');
   assert.equal(first.del.dataset.id, '1');
-  assert.equal(first.span.id, 'task-text-1');
-  assert.equal(first.span.dataset.id, '1');
-  assert.equal(first.box.getAttribute('aria-labelledby'), 'task-text-1');
-  assert.equal(second.span.textContent, '<b>x</b>');
+  assert.equal(second.label.textContent, '<b>x</b>');
+  assert.equal(second.edit.getAttribute('aria-label'), 'Изменить задачу: <b>x</b>');
+  assert.equal(second.edit.children.length, 0);
   assert.equal(second.del.getAttribute('aria-label'), 'Удалить задачу: <b>x</b>');
 });
 
@@ -622,11 +649,11 @@ test('keyboard delete focuses the next delete button, then the previous one, the
   const keyboard = { detail: 0, pointerType: '' };
 
   activateDelete(stand, 1, keyboard);
-  assert.equal(stand.rows()[1].span.textContent, 'c');
+  assert.equal(stand.rows()[1].label.textContent, 'c');
   assertRingOnDelete(stand, 1);
 
   activateDelete(stand, 1, keyboard);
-  assert.equal(stand.rows()[0].span.textContent, 'a');
+  assert.equal(stand.rows()[0].label.textContent, 'a');
   assertRingOnDelete(stand, 0);
 
   activateDelete(stand, 0, keyboard);
@@ -641,7 +668,7 @@ test('a non-pointer activation of a focused delete button keeps the focus off th
 
   activateDelete(stand, 0, { detail: 1, pointerType: '' });
 
-  assert.equal(stand.rows()[0].span.textContent, 'b');
+  assert.equal(stand.rows()[0].label.textContent, 'b');
   assertRingOnDelete(stand, 0);
 });
 
@@ -706,6 +733,22 @@ function clickWithMouse(stand, node, detail) {
   fire(stand.list, 'click', { target: node, detail, pointerType: 'mouse' });
 }
 
+// One press of the mouse on a task's text, as a browser delivers it. The label takes no focus on
+// mousedown. Unless its click is prevented, the browser then focuses the control named by htmlFor,
+// clicks it and fires change. The forwarded click gets detail 0 and no pointerType here: browsers
+// differ, and this is the worst case, because it looks like a keyboard.
+function clickLabel(stand, label, detail) {
+  const down = mouseDown(stand, label, detail);
+  const click = fire(stand.list, 'click', { target: label, detail, pointerType: 'mouse' });
+  if (!click.defaultPrevented) {
+    const box = stand.rows().map((row) => row.box).find((node) => node.id === label.htmlFor);
+    stand.setActive(box);
+    const forwarded = fire(stand.list, 'click', { target: box, detail: 0, pointerType: '' });
+    if (!forwarded.defaultPrevented) fire(stand.list, 'change', { target: box });
+  }
+  return [down.defaultPrevented, click.defaultPrevented];
+}
+
 // A key press reaches only the focused element; an unprevented keydown on a button activates it.
 function pressOnFocus(stand, key) {
   const node = stand.active();
@@ -718,7 +761,7 @@ test('Space or Enter after a double click on a delete button deletes nothing mor
   for (const key of [' ', 'Enter']) {
     const stand = setup();
     for (const text of ['a', 'b', 'c']) stand.add(text);
-    const texts = () => stand.rows().map((row) => row.span.textContent);
+    const texts = () => stand.rows().map((row) => row.label.textContent);
     const logged = stand.focusLog.length;
 
     clickWithMouse(stand, stand.rows()[0].del, 1);
@@ -738,30 +781,30 @@ test('Space or Enter after a double click on a delete button deletes nothing mor
 test('only the second mousedown of a double click on a delete button is prevented', () => {
   const stand = setup();
   stand.add('a');
-  const [{ box, span, del }] = stand.rows();
+  const [{ box, label, del }] = stand.rows();
 
   for (const [detail, prevented] of [[1, false], [2, true], [3, true]]) {
     assert.equal(mouseDown(stand, del, detail).defaultPrevented, prevented, `delete button, detail ${detail}`);
   }
-  for (const target of [span, box]) {
+  for (const target of [label, box]) {
     assert.equal(mouseDown(stand, target, 2).defaultPrevented, false, target.tag);
   }
 });
 
-// Opens the editor of a row the way a double click on its text does.
+// Opens the editor of a row the way a mouse click on its edit button does.
 function openRowEditor(stand, index) {
-  fire(stand.list, 'dblclick', { target: stand.rows()[index].span });
+  fire(stand.list, 'click', { target: stand.rows()[index].edit, detail: 1, pointerType: 'mouse' });
   return stand.rows()[index].field;
 }
 
-test('double-clicking task text opens an editor with the caret at the end', () => {
+test('the edit button opens an editor with the caret at the end', () => {
   const stand = setup();
   stand.add('молоко');
 
   const field = openRowEditor(stand, 0);
 
   assert.ok(field, 'the editor must be in the row');
-  const [{ li, box, span, del }] = stand.rows();
+  const [{ li, box, label, edit, del }] = stand.rows();
   assert.equal(field.type, 'text');
   assert.equal(field.className, 'task-edit');
   assert.equal(field.value, 'молоко');
@@ -769,14 +812,21 @@ test('double-clicking task text opens an editor with the caret at the end', () =
   assert.equal(field.getAttribute('autocomplete'), 'off');
   assert.equal(field.getAttribute('aria-label'), 'Изменить задачу');
   assert.equal(field.getAttribute('placeholder'), null);
-  assert.deepEqual(li.children.map((node) => node.className || node.tag), ['input', 'span', 'task-edit', 'task-delete']);
+  assert.deepEqual(li.children.map((node) => node.className || node.tag), ['input', 'label', 'task-edit', 'task-edit-button', 'task-delete']);
   assert.ok(li.children[0] === box && li.children[2] === field);
-  assert.equal(span.hidden, true);
+  assert.equal(label.hidden, true);
+  assert.equal(edit.hidden, true);
   assert.equal(del.hidden, true);
   assert.equal(li.style.minHeight, '64px');
   assert.ok(stand.focusLog.at(-1).node === field, 'focus must move to the editor');
   assert.equal(field.selectionStart, 6);
   assert.equal(field.selectionEnd, 6);
+
+  // A keyboard or a screen reader activates the button with no pointer.
+  const other = setup();
+  other.add('a');
+  fire(other.list, 'click', { target: other.rows()[0].edit, detail: 0, pointerType: '' });
+  assert.ok(other.rows()[0].field !== null, 'a non-pointer activation must open the editor');
 });
 
 test('Enter in the editor saves the trimmed text and focuses the checkbox', () => {
@@ -790,12 +840,14 @@ test('Enter in the editor saves the trimmed text and focuses the checkbox', () =
   const event = fire(stand.list, 'keydown', { target: field, key: 'Enter' });
 
   assert.equal(event.defaultPrevented, true);
-  const [{ li, box, span, del, field: left }] = stand.rows();
+  const [{ li, box, label, edit, del, field: left }] = stand.rows();
   assert.equal(left, null);
-  assert.equal(span.textContent, 'кефир');
-  assert.equal(span.hidden, false);
+  assert.equal(label.textContent, 'кефир');
+  assert.equal(label.hidden, false);
   assert.equal(del.hidden, false);
   assert.equal(del.getAttribute('aria-label'), 'Удалить задачу: кефир');
+  assert.equal(edit.getAttribute('aria-label'), 'Изменить задачу: кефир');
+  assert.equal(edit.hidden, false);
   assert.equal(li.style.minHeight, '');
   assert.ok(box === boxBefore, 'the row must not be rebuilt');
   assert.ok(stand.focusLog.at(-1).node === box, 'focus must return to the checkbox');
@@ -803,7 +855,7 @@ test('Enter in the editor saves the trimmed text and focuses the checkbox', () =
   assert.equal(stand.tasks()[0].text, 'кефир');
 });
 
-const textsOnPage = (stand) => stand.rows().map((row) => row.span.textContent);
+const textsOnPage = (stand) => stand.rows().map((row) => row.label.textContent);
 const taskTexts = (stand) => stand.tasks().map((task) => task.text);
 
 test('Escape cancels the edit and a later blur does not save it', () => {
@@ -818,15 +870,15 @@ test('Escape cancels the edit and a later blur does not save it', () => {
 
   assert.ok(stand.rows()[0].field === null, 'Escape must close the editor');
   assert.equal(event.defaultPrevented, true);
-  assert.equal(stand.rows()[0].span.textContent, 'молоко');
-  assert.equal(stand.rows()[0].span.hidden, false);
+  assert.equal(stand.rows()[0].label.textContent, 'молоко');
+  assert.equal(stand.rows()[0].label.hidden, false);
   assert.deepEqual(stand.tasks(), before);
   assert.ok(stand.focusLog.at(-1).node === box, 'focus must return to the checkbox');
   assert.equal(stand.focusLog.at(-1).options.focusVisible, true);
 
   const logged = stand.focusLog.length;
   fire(field, 'blur');
-  assert.equal(stand.rows()[0].span.textContent, 'молоко');
+  assert.equal(stand.rows()[0].label.textContent, 'молоко');
   assert.deepEqual(stand.tasks(), before);
   assert.equal(stand.focusLog.length, logged);
 });
@@ -841,7 +893,7 @@ test('blur saves the edit and leaves the focus where the user went', () => {
   fire(field, 'blur');
 
   assert.ok(stand.rows()[0].field === null, 'blur must close the editor');
-  assert.equal(stand.rows()[0].span.textContent, 'кефир');
+  assert.equal(stand.rows()[0].label.textContent, 'кефир');
   assert.equal(stand.tasks()[0].text, 'кефир');
   assert.equal(stand.focusLog.length, logged, 'blur must not move the focus');
 });
@@ -856,7 +908,7 @@ test('the editor closes only once when Enter is followed by a blur', () => {
   field.value = 'сыр';
   fire(field, 'blur');
 
-  assert.equal(stand.rows()[0].span.textContent, 'кефир');
+  assert.equal(stand.rows()[0].label.textContent, 'кефир');
   assert.equal(stand.tasks()[0].text, 'кефир');
 });
 
@@ -877,7 +929,7 @@ test('an empty or whitespace-only edit keeps the original text', () => {
 
       const label = `${name} with ${JSON.stringify(value)}`;
       assert.ok(stand.rows()[0].field === null, label);
-      assert.equal(stand.rows()[0].span.textContent, 'молоко', label);
+      assert.equal(stand.rows()[0].label.textContent, 'молоко', label);
       assert.deepEqual(stand.tasks(), before, label);
     }
   }
@@ -893,7 +945,7 @@ test('saving on blur keeps the other rows so the same click still toggles or del
   fire(fieldA, 'blur');
 
   const [aAfter, bAfter, cAfter] = stand.rows();
-  assert.equal(aAfter.span.textContent, 'A');
+  assert.equal(aAfter.label.textContent, 'A');
   assert.ok(aAfter.box === a.box, 'the edited row must keep its checkbox');
   for (const [after, before] of [[bAfter, b], [cAfter, c]]) {
     assert.ok(after.li === before.li && after.box === before.box && after.del === before.del);
@@ -914,7 +966,7 @@ test('saving on blur keeps the other rows so the same click still toggles or del
 test('only one editor is open at a time', () => {
   const editors = (stand) => stand.rows().filter((row) => row.field !== null);
 
-  // Without a blur first, and with the blur a browser fires before the double click.
+  // Without a blur first, and with the blur a browser fires before the click.
   for (const blurFirst of [false, true]) {
     const stand = setup();
     for (const text of ['a', 'b', 'c']) stand.add(text);
@@ -927,8 +979,8 @@ test('only one editor is open at a time', () => {
 
     assert.equal(editors(stand).length, 1, `blurFirst: ${blurFirst}`);
     assert.ok(stand.rows()[2].field === fieldC, `blurFirst: ${blurFirst}`);
-    assert.equal(stand.rows()[1].span.textContent, 'B');
-    assert.equal(stand.rows()[1].span.hidden, false);
+    assert.equal(stand.rows()[1].label.textContent, 'B');
+    assert.equal(stand.rows()[1].label.hidden, false);
     assert.deepEqual(taskTexts(stand), ['a', 'B', 'c']);
   }
 });
@@ -941,9 +993,9 @@ test('edited text is shown as text, never as HTML', () => {
   field.value = '<b>x</b>';
   fire(stand.list, 'keydown', { target: field, key: 'Enter' });
 
-  const [{ span, del }] = stand.rows();
-  assert.equal(span.textContent, '<b>x</b>');
-  assert.equal(span.children.length, 0);
+  const [{ label, del }] = stand.rows();
+  assert.equal(label.textContent, '<b>x</b>');
+  assert.equal(label.children.length, 0);
   assert.equal(del.getAttribute('aria-label'), 'Удалить задачу: <b>x</b>');
 });
 
@@ -1011,19 +1063,19 @@ test('a done task stays done after its text is edited', () => {
   field.value = 'новое';
   fire(stand.list, 'keydown', { target: field, key: 'Enter' });
 
-  const [{ li, box, span }] = stand.rows();
-  assert.equal(span.textContent, 'новое');
+  const [{ li, box, label }] = stand.rows();
+  assert.equal(label.textContent, 'новое');
   assert.equal(li.className, 'done');
   assert.equal(box.checked, true);
   assert.equal(stand.tasks()[0].done, true);
 });
 
-test('double-clicking a checkbox or a delete button does not open the editor', () => {
+test('a double click on a label, a checkbox or a delete button does not open the editor', () => {
   const stand = setup();
   stand.add('молоко');
-  const [{ box, del }] = stand.rows();
+  const [{ label, box, del }] = stand.rows();
 
-  for (const target of [box, del]) {
+  for (const target of [label, box, del]) {
     fire(stand.list, 'dblclick', { target });
     assert.ok(stand.rows()[0].field === null, target.tag);
   }
@@ -1396,4 +1448,67 @@ test('a toggle with no click before it counts as a non-pointer toggle', () => {
   fire(stand.list, 'change', { target: stand.rows()[0].box });
   assert.deepEqual(textsOnPage(stand), ['c']);
   assertRingOn(stand, stand.rows()[0].box, 'the earlier mouse click must not count for this change');
+});
+
+test('a mouse click on a label under a filter moves the focus only when no row is left', () => {
+  const stand = setup();
+  for (const text of ['a', 'b']) stand.add(text);
+  stand.filter('active');
+  const logged = stand.focusLog.length;
+
+  clickLabel(stand, stand.rows()[0].label, 1);
+  assert.deepEqual(textsOnPage(stand), ['b']);
+  assert.equal(stand.focusLog.length, logged, 'a mouse click must not move the focus while rows remain');
+
+  clickLabel(stand, stand.rows()[0].label, 1);
+  assert.deepEqual(textsOnPage(stand), []);
+  const last = stand.focusLog.at(-1);
+  assert.ok(last.node === filterButton(stand, 'active'), 'focus must move to the pressed filter');
+  assert.equal(last.options.focusVisible, false);
+});
+
+test('the second click of a double click on a label under a filter is ignored', () => {
+  for (const filter of ['active', 'done']) {
+    const stand = setup();
+    for (const text of ['a', 'b', 'c']) stand.add(text);
+    if (filter === 'done') {
+      for (const index of [0, 1, 2]) fire(stand.list, 'change', { target: stand.rows()[index].box });
+    }
+    stand.filter(filter);
+
+    assert.deepEqual(clickLabel(stand, stand.rows()[0].label, 1), [false, false], filter);
+    assert.deepEqual(textsOnPage(stand), ['b', 'c'], filter);
+
+    // Row b has moved under the pointer, so the second press lands on its text.
+    const { label, box } = stand.rows()[0];
+    const before = stand.tasks();
+    assert.deepEqual(clickLabel(stand, label, 2), [true, true], filter);
+    assert.deepEqual(textsOnPage(stand), ['b', 'c'], filter);
+    assert.deepEqual(stand.tasks(), before, filter);
+    assert.ok(stand.active() !== box, `${filter}: the neighbouring checkbox must not take the focus`);
+  }
+
+  // Under "all" the row stays, so a double click still toggles the task twice.
+  const stand = setup();
+  stand.add('a');
+  assert.deepEqual(clickLabel(stand, stand.rows()[0].label, 1), [false, false]);
+  assert.equal(stand.tasks()[0].done, true);
+  assert.deepEqual(clickLabel(stand, stand.rows()[0].label, 2), [false, false]);
+  assert.equal(stand.tasks()[0].done, false);
+});
+
+test('a label click the browser does not forward does not count for a later keyboard toggle', () => {
+  const stand = setup();
+  for (const text of ['a', 'b']) stand.add(text);
+  stand.filter('active');
+  const { label, box } = stand.rows()[0];
+
+  // A browser forwards no click while text inside the label is selected.
+  mouseDown(stand, label, 1);
+  fire(stand.list, 'click', { target: label, detail: 1, pointerType: 'mouse' });
+  assert.deepEqual(textsOnPage(stand), ['a', 'b']);
+
+  toggleWith(stand, box, 'keyboard');
+  assert.deepEqual(textsOnPage(stand), ['b']);
+  assertRingOn(stand, stand.rows()[0].box, 'focus must move to the next checkbox');
 });
