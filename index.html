@@ -53,11 +53,21 @@
         box.type = 'checkbox';
         box.checked = task.done;
         box.dataset.id = String(task.id);
+        box.id = `task-box-${task.id}`;
+        // The label is hidden while the row is edited; aria-labelledby still names the checkbox then.
         box.setAttribute('aria-labelledby', `task-text-${task.id}`);
-        const span = document.createElement('span');
-        span.id = `task-text-${task.id}`;
-        span.dataset.id = String(task.id);
-        span.textContent = task.text;
+        const label = document.createElement('label');
+        label.id = `task-text-${task.id}`;
+        label.htmlFor = box.id;
+        label.dataset.id = String(task.id);
+        label.textContent = task.text;
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'task-edit-button';
+        edit.dataset.id = String(task.id);
+        edit.textContent = '✎';
+        edit.setAttribute('aria-label', `Изменить задачу: ${task.text}`);
+        edit.setAttribute('title', 'Изменить');
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'task-delete';
@@ -65,7 +75,7 @@
         remove.textContent = '×';
         remove.setAttribute('aria-label', `Удалить задачу: ${task.text}`);
         remove.setAttribute('title', 'Удалить');
-        li.append(box, span, remove);
+        li.append(box, label, edit, remove);
         return li;
       }));
       if (total === 0) empty.textContent = 'Задач пока нет';
@@ -82,10 +92,11 @@
       // Only one editor at a time; a blur has usually saved the previous one already.
       closeEditor(true);
       const box = list.querySelector(`input[data-id="${id}"]`);
-      const span = list.querySelector(`span[data-id="${id}"]`);
-      const del = list.querySelector(`button[data-id="${id}"]`);
+      const label = list.querySelector(`label[data-id="${id}"]`);
+      const edit = list.querySelector(`.task-edit-button[data-id="${id}"]`);
+      const del = list.querySelector(`.task-delete[data-id="${id}"]`);
       const task = listTasks(state).find((item) => item.id === id);
-      const li = span.parentNode;
+      const li = label.parentNode;
       // A long task must not collapse to one line and move the rows below.
       li.style.minHeight = `${li.offsetHeight}px`;
       const field = document.createElement('input');
@@ -95,15 +106,16 @@
       field.setAttribute('maxlength', '200');
       field.setAttribute('autocomplete', 'off');
       field.setAttribute('aria-label', 'Изменить задачу');
-      // The span stays in the row: it still names the checkbox.
-      span.hidden = true;
+      // The label stays in the row: it still names the checkbox.
+      label.hidden = true;
+      edit.hidden = true;
       del.hidden = true;
       // The identity check keeps a late blur of an old field from closing a newer editor.
       field.addEventListener('blur', () => {
         if (editing?.field === field) closeEditor(true);
       });
-      span.after(field);
-      editing = { id, li, box, span, del, field };
+      label.after(field);
+      editing = { id, li, box, label, edit, del, field };
       field.focus();
       field.setSelectionRange(field.value.length, field.value.length);
       field.scrollLeft = field.scrollWidth;
@@ -112,17 +124,19 @@
     // Updates only the edited row, so its checkbox and the other rows stay the same nodes.
     function closeEditor(save) {
       if (!editing) return;
-      const { id, li, span, del, field } = editing;
+      const { id, li, label, edit, del, field } = editing;
       // Cleared before the DOM changes, so the editor cannot be closed twice.
       editing = null;
       if (save) state = editTask(state, id, field.value);
       const saved = listTasks(state).find((task) => task.id === id);
-      // A click() on the hidden button can delete the edited task; render() then drops the row.
+      // A click() on the hidden delete button can delete the edited task; render() then drops the row.
       if (!saved) return;
       const { text } = saved;
-      span.textContent = text;
+      label.textContent = text;
+      edit.setAttribute('aria-label', `Изменить задачу: ${text}`);
       del.setAttribute('aria-label', `Удалить задачу: ${text}`);
-      span.hidden = false;
+      label.hidden = false;
+      edit.hidden = false;
       del.hidden = false;
       li.style.minHeight = '';
       field.remove();
@@ -174,7 +188,7 @@
           focusPressedFilter(true);
         } else {
           const next = tasks[index] ?? tasks[index - 1];
-          list.querySelector(`button[data-id="${next.id}"]`).focus({ focusVisible: true });
+          list.querySelector(`.task-delete[data-id="${next.id}"]`).focus({ focusVisible: true });
         }
       }
     });
@@ -182,15 +196,14 @@
     list.addEventListener('mousedown', (event) => {
       // A second press of a double click would focus, with no ring, the delete button that moved under the pointer.
       if (event.detail > 1 && event.target.matches('.task-delete')) event.preventDefault();
-      // Under a filter a toggled row leaves the view, so the same goes for the checkbox that moved there.
-      if (event.detail > 1 && currentFilter !== 'all' && event.target.matches('input[type="checkbox"]')) {
-        event.preventDefault();
-      }
+      // Under a filter a toggled row leaves the view, so the same goes for the checkbox or the text
+      // that moved there.
+      const toggles = event.target.matches('input[type="checkbox"]') || event.target.matches('label');
+      if (event.detail > 1 && currentFilter !== 'all' && toggles) event.preventDefault();
     });
 
-    list.addEventListener('dblclick', (event) => {
-      if (!event.target.matches('span')) return;
-      openEditor(Number(event.target.dataset.id));
+    list.addEventListener('click', (event) => {
+      if (event.target.matches('.task-edit-button')) openEditor(Number(event.target.dataset.id));
     });
 
     list.addEventListener('keydown', (event) => {
@@ -217,21 +230,35 @@
       if (event.key === 'Enter' && event.repeat && event.target.matches('.task-delete')) event.preventDefault();
     });
 
+    // The checkbox whose next click is the one the browser forwards from its label, or null.
+    let forwardedTo = null;
+
     // After a mouse click :focus-visible stays false even on Space, so keyboard use is tracked here.
+    // A new gesture also drops a forwarded click that never came: the browser sends none while text
+    // inside the label is selected.
     let byKeyboard = false;
-    list.addEventListener('keydown', () => { byKeyboard = true; });
-    list.addEventListener('mousedown', () => { byKeyboard = false; });
+    list.addEventListener('keydown', () => { byKeyboard = true; forwardedTo = null; });
+    list.addEventListener('mousedown', () => { byKeyboard = false; forwardedTo = null; });
 
     // Whether the toggle in progress came from a pointer; a click fires just before its change.
     let toggleByPointer = false;
     list.addEventListener('click', (event) => {
-      if (!event.target.matches('input[type="checkbox"]')) return;
-      // Under a filter a second click of a double click would toggle the row that moved under the pointer.
+      const fromLabel = event.target.matches('label');
+      if (!fromLabel && !event.target.matches('input[type="checkbox"]')) return;
+      // Browsers differ in the detail and pointerType of a forwarded click, so the label's click
+      // has already set the flag.
+      if (event.target === forwardedTo) {
+        forwardedTo = null;
+        return;
+      }
+      // Under a filter a second click of a double click would toggle the row that moved under the
+      // pointer. On a label this also stops the forwarded click.
       if (event.detail > 1 && currentFilter !== 'all') {
         event.preventDefault();
         return;
       }
       toggleByPointer = typeof event.pointerType === 'string' ? event.pointerType !== '' : event.detail > 0;
+      if (fromLabel) forwardedTo = list.querySelector(`input[data-id="${event.target.dataset.id}"]`);
     });
 
     list.addEventListener('change', (event) => {
