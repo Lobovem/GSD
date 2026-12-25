@@ -157,6 +157,8 @@ test('style.css centres text in the 40px field and button without vertical paddi
     assertDeclarations(selector, ['height: 40px', 'box-sizing: border-box', 'padding: 0 16px', 'line-height: 1.5']);
   }
   assertDeclarations('.filters button', ['padding: 0 8px']);
+  // Segoe UI has a taller ascent than descent, so the label is trimmed to its cap box to sit centred.
+  assertDeclarations('#add-form button', ['text-box: trim-both cap alphabetic']);
   // The glyphs are centred by their cap box, not by the font's taller line box.
   for (const selector of ['.task-delete', '.task-edit-button']) {
     assertDeclarations(selector, ['padding: 0', 'text-box: trim-both cap alphabetic']);
