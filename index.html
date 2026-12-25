@@ -15,6 +15,11 @@
              aria-label="Новая задача" placeholder="Новая задача">
       <button type="submit">Добавить</button>
     </form>
+    <div id="filters" class="filters" role="group" aria-label="Фильтр задач" hidden>
+      <button type="button" data-filter="all" aria-pressed="true">Все</button>
+      <button type="button" data-filter="active" aria-pressed="false">Активные</button>
+      <button type="button" data-filter="done" aria-pressed="false">Выполненные</button>
+    </div>
     <p id="empty" class="empty">Задач пока нет</p>
     <ul id="task-list" class="tasks"></ul>
   </main>
@@ -27,13 +32,18 @@
     const input = document.getElementById('new-task');
     const list = document.getElementById('task-list');
     const empty = document.getElementById('empty');
+    const filters = document.getElementById('filters');
+    const filterButtons = Array.from(filters.querySelectorAll('button'));
+    // The chosen filter lives only in memory, so a reload resets it together with the tasks.
+    let currentFilter = 'all';
     // The open inline editor and the nodes of its row, or null.
     let editing = null;
 
     function render() {
       // Rebuilding the rows removes an open editor, and its blur would save after the old text was read.
       closeEditor(true);
-      const tasks = listTasks(state);
+      const total = listTasks(state).length;
+      const tasks = filterTasks(state, currentFilter);
       list.replaceChildren(...tasks.map((task) => {
         const li = document.createElement('li');
         if (task.done) li.className = 'done';
@@ -57,6 +67,10 @@
         return li;
       }));
       empty.hidden = tasks.length > 0;
+      filters.hidden = total === 0;
+      for (const button of filterButtons) {
+        button.setAttribute('aria-pressed', String(button.dataset.filter === currentFilter));
+      }
     }
 
     function openEditor(id) {
@@ -120,6 +134,14 @@
     input.addEventListener('keydown', (event) => {
       // A held Enter that moved the focus here must not submit the draft.
       if (event.key === 'Enter' && event.repeat) event.preventDefault();
+    });
+
+    filters.addEventListener('click', (event) => {
+      const value = event.target.dataset.filter;
+      // A click in the gap between the buttons lands on the group itself.
+      if (!value) return;
+      currentFilter = value;
+      render();
     });
 
     list.addEventListener('click', (event) => {

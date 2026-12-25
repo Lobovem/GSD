@@ -38,6 +38,14 @@ function editTask(state, id, text) {
   return { ...state, tasks };
 }
 
+// 'active' and 'done' narrow the list; 'all' and any unknown filter keep every task.
+function filterTasks(state, filter) {
+  const tasks = listTasks(state);
+  if (filter === 'active') return tasks.filter((task) => task.done === false);
+  if (filter === 'done') return tasks.filter((task) => task.done === true);
+  return tasks;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { createState, addTask, listTasks, toggleTask, deleteTask, editTask };
+  module.exports = { createState, addTask, listTasks, toggleTask, deleteTask, editTask, filterTasks };
 }
