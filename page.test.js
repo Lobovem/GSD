@@ -137,7 +137,10 @@ test('style.css centres text in the 40px field and button without vertical paddi
     assertDeclarations(selector, ['height: 40px', 'box-sizing: border-box', 'padding: 0 16px', 'line-height: 1.5']);
   }
   assertDeclarations('.filters button', ['padding: 0 8px']);
-  for (const selector of ['.task-delete', '.task-edit-button']) assertDeclarations(selector, ['padding: 0']);
+  // The glyphs are centred by their cap box, not by the font's taller line box.
+  for (const selector of ['.task-delete', '.task-edit-button']) {
+    assertDeclarations(selector, ['padding: 0', 'text-box: trim-both cap alphabetic']);
+  }
 });
 
 test('style.css strikes done tasks through natively', () => {

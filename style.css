@@ -50,7 +50,7 @@ h1 {
   min-width: 0;
   height: 40px;
   box-sizing: border-box;
-  padding: 8px 16px;
+  padding: 0 16px;
   border: 1px solid var(--color-border-input);
   border-radius: 4px;
   background: var(--color-surface);
@@ -69,7 +69,7 @@ h1 {
   flex: none;
   height: 40px;
   box-sizing: border-box;
-  padding: 8px 16px;
+  padding: 0 16px;
   border: 1px solid var(--color-accent);
   border-radius: 4px;
   background: var(--color-accent);
@@ -128,23 +128,22 @@ h1 {
   color: var(--color-text);
 }
 
-#new-task:focus-visible,
 #add-form button:focus-visible,
 .filters button:focus-visible,
 .tasks input[type="checkbox"]:focus-visible,
 .task-delete:focus-visible,
-.task-edit-button:focus-visible,
-.task-edit:focus-visible {
+.task-edit-button:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 4px;
 }
 
-#new-task:focus-visible {
-  outline-offset: 0;
-}
-
+/* A text field draws one ring: its own border in the accent colour, thickened by a 1px shadow.
+   Forced-colors mode drops shadows and border colours but paints the transparent outline. */
+#new-task:focus-visible,
 .task-edit:focus-visible {
-  outline-offset: 0;
+  outline: 2px solid transparent;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
 }
 
 .tasks {
@@ -179,6 +178,10 @@ h1 {
   cursor: pointer;
 }
 
+/* Native strike-through. In Edge with Segoe UI at 16px it runs about 5.75px above the baseline:
+   Blink places it from the font ascent, not from the font's strike-out position (4.14px), while
+   lowercase letters have their middle at 4px. text-decoration-thickness does not move it. A
+   gradient or a pseudo-element would draw one line across a wrapped task, not one per line. */
 .tasks li.done label {
   text-decoration: line-through;
   color: var(--color-text-muted);
@@ -207,6 +210,7 @@ h1 {
   font-size: 18px;
   font-weight: 400;
   line-height: 1;
+  text-box: trim-both cap alphabetic;
   cursor: pointer;
 }
 
@@ -232,6 +236,8 @@ h1 {
   font-size: 24px;
   font-weight: 400;
   line-height: 1;
+  /* Without the trim the glyph sits low in its box, and so in its focus ring. */
+  text-box: trim-both cap alphabetic;
   cursor: pointer;
 }
 
