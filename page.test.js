@@ -131,6 +131,20 @@ test('style.css follows the card style contract', () => {
   assert.doesNotMatch(css, /overflow(-[xy])?\s*:\s*(auto|scroll)/);
 });
 
+test('style.css paints the add button dark blue and keeps the accent elsewhere', () => {
+  assertIncludes(css, ['--color-primary-button: #1E40AF', '--color-primary-button-hover: #1E3A8A']);
+  assertDeclarations('#add-form button', [
+    'border: 1px solid var(--color-primary-button)',
+    'background: var(--color-primary-button)',
+    'color: var(--color-on-accent)',
+  ]);
+  assertDeclarations('#add-form button:hover', [
+    'background: var(--color-primary-button-hover)',
+    'border-color: var(--color-primary-button-hover)',
+  ]);
+  assert.match(cssRule('.filters button[aria-pressed="true"]'), /background:\s*var\(--color-accent\)/);
+});
+
 test('style.css centres text in the 40px field and button without vertical padding', () => {
   // With 8px above and below, a 40px box leaves 22px for a 24px line.
   for (const selector of ['#new-task', '#add-form button']) {
