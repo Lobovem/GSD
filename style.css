@@ -178,12 +178,15 @@ h1 {
   cursor: pointer;
 }
 
-/* Native strike-through. In Edge with Segoe UI at 16px it runs about 5.75px above the baseline:
-   Blink places it from the font ascent, not from the font's strike-out position (4.14px), while
-   lowercase letters have their middle at 4px. text-decoration-thickness does not move it. A
-   gradient or a pseudo-element would draw one line across a wrapped task, not one per line. */
+/* Strike-through as a raised underline. Blink draws line-through from the font ascent, so with
+   Segoe UI it runs near the top of lowercase letters. An underline moved up by
+   text-underline-offset passes through their middle and still breaks per wrapped line, which a
+   gradient or a pseudo-element would not. */
 .tasks li.done label {
-  text-decoration: line-through;
+  text-decoration-line: underline;
+  text-decoration-thickness: from-font;
+  text-decoration-skip-ink: none;
+  text-underline-offset: -0.3em;
   color: var(--color-text-muted);
 }
 

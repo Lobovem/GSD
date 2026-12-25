@@ -143,8 +143,12 @@ test('style.css centres text in the 40px field and button without vertical paddi
   }
 });
 
-test('style.css strikes done tasks through natively', () => {
-  assert.match(cssRule('.tasks li.done label'), /text-decoration(-line)?:\s*line-through/);
+test('style.css strikes done tasks through the middle of lowercase letters natively', () => {
+  const done = cssRule('.tasks li.done label');
+  // line-through sits near the top of lowercase letters in Blink, so a raised underline is used.
+  assert.match(done, /text-decoration-line:\s*underline/);
+  assert.match(done, /text-underline-offset:\s*-0\.\d+em/);
+  assert.match(done, /text-decoration-skip-ink:\s*none/);
   // A drawn line would cross a wrapped task once instead of once per line of text.
   assert.doesNotMatch(rules, /linear-gradient|::?before|::?after/);
 });
@@ -257,7 +261,7 @@ test('index.html renders each task as a checkbox, its label, an edit button and 
   }
 
   const doneText = cssRule('.tasks li.done label');
-  assert.match(doneText, /text-decoration:\s*line-through/);
+  assert.match(doneText, /text-decoration-line:\s*underline/);
   assert.match(doneText, /(?<![-\w])color:\s*var\(--color-text-muted\)/);
 
   const checkbox = cssRule('.tasks input[type="checkbox"]');
