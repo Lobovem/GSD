@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createState, addTask, listTasks, toggleTask, deleteTask, editTask } = require('./logic.js');
+const { createState, addTask, listTasks, toggleTask, deleteTask, editTask, filterTasks } = require('./logic.js');
 
 test('createState starts with an empty task list', () => {
   assert.deepEqual(listTasks(createState()), []);
@@ -261,4 +261,77 @@ test('editTask with an unknown id returns the same state', () => {
   const state = stateWith('a');
 
   assert.strictEqual(editTask(state, 999, 'x'), state);
+});
+
+const idsOf = (tasks) => tasks.map((task) => task.id);
+
+test('filterTasks keeps only tasks that match the filter', () => {
+  assert.strictEqual(typeof filterTasks, 'function', 'logic.js must export filterTasks');
+
+  const state = toggleTask(stateWith('a', 'b', 'c'), 2);
+
+  assert.deepEqual(idsOf(filterTasks(state, 'all')), [1, 2, 3]);
+  assert.deepEqual(idsOf(filterTasks(state, 'active')), [1, 3]);
+  assert.deepEqual(idsOf(filterTasks(state, 'done')), [2]);
+});
+
+test('filterTasks treats an unknown filter like all', () => {
+  const state = toggleTask(stateWith('a', 'b', 'c'), 2);
+
+  for (const filter of [undefined, '', 'foo']) {
+    assert.deepEqual(filterTasks(state, filter), listTasks(state), `filter ${JSON.stringify(filter)}`);
+  }
+});
+
+test('filterTasks puts every task into exactly one of active and done', () => {
+  const state = toggleTask(toggleTask(stateWith('a', 'b', 'c', 'd'), 2), 4);
+  const active = idsOf(filterTasks(state, 'active'));
+  const done = idsOf(filterTasks(state, 'done'));
+
+  assert.deepEqual([...active, ...done].sort(), idsOf(filterTasks(state, 'all')));
+  assert.deepEqual(active.filter((id) => done.includes(id)), []);
+});
+
+test('filterTasks on an empty state returns an empty list', () => {
+  for (const filter of ['all', 'active', 'done', 'foo']) {
+    assert.deepEqual(filterTasks(createState(), filter), [], `filter ${filter}`);
+  }
+});
+
+test('filterTasks keeps insertion order', () => {
+  const state = toggleTask(toggleTask(stateWith('a', 'b', 'c', 'd'), 3), 1);
+
+  assert.deepEqual(idsOf(filterTasks(state, 'done')), [1, 3]);
+  assert.deepEqual(idsOf(filterTasks(state, 'active')), [2, 4]);
+  assert.deepEqual(filterTasks(state, 'all'), listTasks(state));
+});
+
+test('filterTasks compares done strictly with true and false', () => {
+  const state = {
+    tasks: [
+      { id: 1, text: 'a', done: false },
+      { id: 2, text: 'b', done: true },
+      { id: 3, text: 'c', done: 1 },
+      { id: 4, text: 'd', done: undefined },
+    ],
+    nextId: 5,
+  };
+
+  assert.deepEqual(idsOf(filterTasks(state, 'active')), [1]);
+  assert.deepEqual(idsOf(filterTasks(state, 'done')), [2]);
+  assert.deepEqual(idsOf(filterTasks(state, 'all')), [1, 2, 3, 4]);
+});
+
+test('filterTasks returns copies and does not change the state', () => {
+  const state = toggleTask(stateWith('a', 'b', 'c'), 2);
+  const before = structuredClone(state);
+
+  for (const filter of ['all', 'active', 'done']) {
+    const tasks = filterTasks(state, filter);
+    tasks[0].done = !tasks[0].done;
+    tasks.push({ id: 99, text: 'x', done: false });
+    tasks.splice(0, 1);
+
+    assert.deepEqual(state, before, `filter ${filter}`);
+  }
 });

@@ -42,7 +42,7 @@ test('index.html wires the add form to logic.js', () => {
     "addEventListener('submit'",
     'input.focus()',
   ]);
-  assert.doesNotMatch(inlineScript, /\b(const|let|var|function)\s+(createState|addTask|listTasks|toggleTask|deleteTask|editTask)\b/);
+  assert.doesNotMatch(inlineScript, /\b(const|let|var|function)\s+(createState|addTask|listTasks|toggleTask|deleteTask|editTask|filterTasks)\b/);
   assert.doesNotMatch(inlineScript, /\b(async|await|setTimeout)\b/);
 });
 
@@ -227,6 +227,59 @@ test('index.html renders each task as a checkbox, its text and a delete button',
   assert.match(checkbox, /accent-color:\s*var\(--color-accent\)/);
 });
 
+test('index.html renders a filter group of three buttons', () => {
+  assertIncludes(html, [
+    '<div id="filters" class="filters" role="group" aria-label="Фильтр задач" hidden>',
+    '<button type="button" data-filter="all" aria-pressed="true">Все</button>',
+    '<button type="button" data-filter="active" aria-pressed="false">Активные</button>',
+    '<button type="button" data-filter="done" aria-pressed="false">Выполненные</button>',
+  ]);
+  const group = html.indexOf('<div id="filters"');
+  assert.ok(html.indexOf('</form>') < group, 'the filter group must follow the form');
+  assert.ok(group < html.indexOf('<p id="empty"'), 'the filter group must precede the empty-state hint');
+
+  assertIncludes(inlineScript, [
+    'filterTasks(state, currentFilter)',
+    "let currentFilter = 'all'",
+    "getElementById('filters')",
+    "'aria-pressed'",
+  ]);
+  // The chosen filter lives only in memory: no address or history changes.
+  assert.doesNotMatch(inlineScript, /location\.hash|hashchange|pushState|replaceState/);
+
+  assertDeclarations('.filters', ['display: flex', 'flex-wrap: wrap', 'gap: 8px', 'margin: 16px 0 0']);
+  assertDeclarations('.filters button', [
+    'flex: none',
+    'min-height: 32px',
+    'white-space: nowrap',
+    'box-sizing: border-box',
+    'margin: 0',
+    'padding: 0 8px',
+    'border: 0',
+    'border-radius: 4px',
+    'background: transparent',
+    'color: var(--color-text-muted)',
+    'font-family: inherit',
+    'font-size: 14px',
+    'font-weight: 400',
+    'line-height: 1.5',
+    'cursor: pointer',
+  ]);
+  // A fixed height would let an enlarged label spill out of its button.
+  assert.doesNotMatch(cssRule('.filters button'), /(?<![-\w])height\s*:/);
+  assertDeclarations('.filters button[aria-pressed="true"]', [
+    'background: var(--color-accent)',
+    'color: var(--color-on-accent)',
+    'font-weight: 600',
+  ]);
+  assertDeclarations('.filters button[aria-pressed="false"]:hover', [
+    'background: var(--color-bg)',
+    'color: var(--color-text)',
+  ]);
+  // A hover rule without the aria-pressed condition would take the accent off the pressed button.
+  assert.doesNotMatch(css, /\.filters button:hover/);
+});
+
 test('focus returns to the toggled checkbox after re-render', () => {
   const selector = 'list.querySelector(`input[data-id="${id}"]`)?.focus({ preventScroll: true, focusVisible })';
 
@@ -244,6 +297,7 @@ test('style.css draws a visible focus ring', () => {
     '.tasks input[type="checkbox"]:focus-visible',
     '.task-delete:focus-visible',
     '.task-edit:focus-visible',
+    '.filters button:focus-visible',
     'outline: 2px solid var(--color-accent)',
     'outline-offset: 4px',
   ]);
@@ -383,6 +437,22 @@ function setup() {
   const create = (tag) => el(tag, page);
   const byId = { 'add-form': create('form'), 'new-task': create('input'), 'task-list': create('ul'), empty: create('p') };
   page.document = { getElementById: (id) => byId[id], createElement: create, activeElement: null };
+  // The static filter group of index.html.
+  const filters = create('div');
+  filters.hidden = true;
+  for (const [value, label] of [['all', 'Все'], ['active', 'Активные'], ['done', 'Выполненные']]) {
+    const button = create('button');
+    button.type = 'button';
+    button.dataset.filter = value;
+    button.textContent = label;
+    button.setAttribute('aria-pressed', value === 'all');
+    filters.append(button);
+  }
+  filters.querySelectorAll = (selector) => {
+    if (selector !== 'button') throw new Error(`unsupported selector: ${selector}`);
+    return [...filters.children];
+  };
+  byId.filters = filters;
   const { 'add-form': form, 'new-task': input, 'task-list': list, empty } = byId;
   const descendants = (node) => node.children.flatMap((child) => [child, ...descendants(child)]);
   list.querySelector = (selector) => {
@@ -399,6 +469,17 @@ function setup() {
     input,
     list,
     empty,
+    filters,
+    // A mouse click on a filter button, as the listener on the group receives it.
+    filter(value) {
+      const target = filters.children.find((button) => button.dataset.filter === value);
+      return fire(filters, 'click', { target, detail: 1, pointerType: 'mouse' });
+    },
+    pressed() {
+      return filters.children
+        .filter((button) => button.getAttribute('aria-pressed') === 'true')
+        .map((button) => button.dataset.filter);
+    },
     focusLog: page.focusLog,
     setFocusVisible(flag) { page.focusVisible = flag; },
     // Focus the browser gave on its own, so it is not logged.
@@ -1007,4 +1088,33 @@ test('the new-task field blocks only a repeated Enter', () => {
     const event = fire(input, 'keydown', { key, repeat });
     assert.equal(event.defaultPrevented, prevented, `${key}, repeat: ${repeat}`);
   }
+});
+
+test('switching filters shows only matching tasks and presses one button', () => {
+  const stand = setup();
+  assert.equal(stand.filters.hidden, true, 'the group must be hidden while there are no tasks');
+  assert.deepEqual(stand.pressed(), ['all']);
+
+  for (const text of ['a', 'b', 'c']) stand.add(text);
+  fire(stand.list, 'change', { target: stand.rows()[1].box });
+  assert.equal(stand.filters.hidden, false);
+
+  stand.filter('active');
+  assert.deepEqual(textsOnPage(stand), ['a', 'c']);
+  assert.deepEqual(stand.pressed(), ['active']);
+
+  stand.filter('done');
+  assert.deepEqual(textsOnPage(stand), ['b']);
+  assert.deepEqual(stand.pressed(), ['done']);
+  assert.equal(stand.rows()[0].box.checked, true);
+  assert.equal(stand.rows()[0].li.className, 'done');
+
+  stand.filter('all');
+  assert.deepEqual(textsOnPage(stand), ['a', 'b', 'c']);
+  assert.deepEqual(stand.pressed(), ['all']);
+
+  // A click in the gap between the buttons lands on the group itself.
+  fire(stand.filters, 'click', { target: stand.filters });
+  assert.deepEqual(stand.pressed(), ['all']);
+  assert.equal(stand.rows().length, 3);
 });
