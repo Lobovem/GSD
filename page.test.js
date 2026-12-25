@@ -11,6 +11,8 @@ const read = (name) => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const html = read('index.html');
 const css = read('style.css');
 const logic = read('logic.js');
+// Comments may sit between rules, so the rule checks read the stylesheet without them.
+const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
 
 // The inline script is the only <script> tag without attributes.
 const inlineScript = (html.match(/<script>([\s\S]*?)<\/script>/) || ['', ''])[1];
@@ -119,11 +121,29 @@ test('logic.js is DOM-free and exports through a guarded module.exports', () => 
 
 test('style.css follows the card style contract', () => {
   assertIncludes(css, ['max-width: 480px', '#F3F4F6', 'system-ui']);
-  assert.doesNotMatch(css, /box-shadow/);
+  // One shadow in the whole stylesheet, and it is the focus ring of the text fields.
+  assert.equal(rules.match(/box-shadow/g)?.length, 1);
+  assert.match(rulesWith('#new-task:focus-visible').join(''), /box-shadow/);
+  assert.doesNotMatch(cssRule('.card'), /box-shadow/);
   assert.doesNotMatch(css, /transition/);
   assert.doesNotMatch(css, /animation/);
   assert.doesNotMatch(css, /max-height/);
   assert.doesNotMatch(css, /overflow(-[xy])?\s*:\s*(auto|scroll)/);
+});
+
+test('style.css centres text in the 40px field and button without vertical padding', () => {
+  // With 8px above and below, a 40px box leaves 22px for a 24px line.
+  for (const selector of ['#new-task', '#add-form button']) {
+    assertDeclarations(selector, ['height: 40px', 'box-sizing: border-box', 'padding: 0 16px', 'line-height: 1.5']);
+  }
+  assertDeclarations('.filters button', ['padding: 0 8px']);
+  for (const selector of ['.task-delete', '.task-edit-button']) assertDeclarations(selector, ['padding: 0']);
+});
+
+test('style.css strikes done tasks through natively', () => {
+  assert.match(cssRule('.tasks li.done label'), /text-decoration(-line)?:\s*line-through/);
+  // A drawn line would cross a wrapped task once instead of once per line of text.
+  assert.doesNotMatch(rules, /linear-gradient|::?before|::?after/);
 });
 
 test('index.html shows the empty-state hint and hides it with the hidden attribute', () => {
@@ -145,19 +165,29 @@ test('index.html explains that JavaScript is required', () => {
 // Body of the rule whose selector is exactly `selector` (no pseudo-class suffix).
 function cssRule(selector) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = css.match(new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`));
+  const match = rules.match(new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`));
   assert.ok(match, `missing CSS rule: ${selector}`);
   return match[1];
 }
 
-// Every "property: value" pair must be a whole declaration of the rule.
-function assertDeclarations(selector, declarations) {
-  const body = cssRule(selector);
+// Bodies of every rule whose comma-separated selector list contains `selector`.
+function rulesWith(selector) {
+  return [...rules.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, selectors]) => selectors.split(',').some((part) => part.trim() === selector))
+    .map(([, , body]) => body);
+}
+
+// Every "property: value" pair must be a whole declaration of the body.
+function assertInBody(body, name, declarations) {
   for (const declaration of declarations) {
     const [property, value] = declaration.split(': ');
     const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    assert.match(body, new RegExp(`(?<![-\\w])${property}:\\s*${escaped}\\s*;`), `${selector} needs ${declaration}`);
+    assert.match(body, new RegExp(`(?<![-\\w])${property}:\\s*${escaped}\\s*;`), `${name} needs ${declaration}`);
   }
+}
+
+function assertDeclarations(selector, declarations) {
+  assertInBody(cssRule(selector), selector, declarations);
 }
 
 test('index.html renders each task as a checkbox, its label, an edit button and a delete button', () => {
@@ -298,19 +328,32 @@ test('focus returns to the toggled checkbox after re-render', () => {
 });
 
 test('style.css draws a visible focus ring', () => {
-  assertIncludes(css, [
-    '#new-task:focus-visible',
+  // A text field draws one ring: its own border in the accent colour, thickened by a shadow. The
+  // transparent outline is what forced-colors mode still shows.
+  const fields = ['#new-task:focus-visible', '.task-edit:focus-visible'];
+  for (const selector of fields) {
+    const bodies = rulesWith(selector);
+    assertInBody(bodies.join(''), selector, [
+      'outline: 2px solid transparent',
+      'border-color: var(--color-accent)',
+      'box-shadow: 0 0 0 1px var(--color-accent)',
+    ]);
+    assert.doesNotMatch(bodies.join(''), /outline-offset|outline:[^;]*var\(--color-accent\)/, selector);
+    assert.equal(bodies.length, 1, `${selector} must have one focus rule`);
+  }
+  assert.deepEqual(rulesWith(fields[0]), rulesWith(fields[1]), 'the two fields must share the rule');
+
+  for (const selector of [
     '#add-form button:focus-visible',
-    '.tasks input[type="checkbox"]:focus-visible',
-    '.task-delete:focus-visible',
-    '.task-edit:focus-visible',
     '.filters button:focus-visible',
-    'outline: 2px solid var(--color-accent)',
-    'outline-offset: 4px',
-  ]);
-  // The text input's ring sits on its border, like a native focus ring.
-  assert.match(css, /#new-task:focus-visible\s*\{\s*outline-offset:\s*0;\s*\}/);
-  assert.doesNotMatch(css, /outline(-style|-width)?\s*:\s*(none|0)(?![.\d])/);
+    '.tasks input[type="checkbox"]:focus-visible',
+    '.task-edit-button:focus-visible',
+    '.task-delete:focus-visible',
+  ]) {
+    assertInBody(rulesWith(selector).join(''), selector, ['outline: 2px solid var(--color-accent)', 'outline-offset: 4px']);
+  }
+  assert.doesNotMatch(rules, /outline-offset\s*:\s*0(?![.\d])/);
+  assert.doesNotMatch(rules, /outline(-style|-width)?\s*:\s*(none|0)(?![.\d])/);
 });
 
 test('index.html opens an inline editor from the edit button', () => {
@@ -340,7 +383,6 @@ test('index.html opens an inline editor from the edit button', () => {
     'line-height: 1.5',
   ]);
   assert.doesNotMatch(cssRule('.task-edit'), /text-decoration/);
-  assert.match(css, /\.task-edit:focus-visible\s*\{\s*outline-offset:\s*0;\s*\}/);
 });
 
 // A browser fires blur synchronously while it removes the focused element.
