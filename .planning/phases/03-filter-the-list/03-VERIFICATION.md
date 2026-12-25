@@ -1,7 +1,7 @@
 ---
 phase: 03-filter-the-list
 verified: 2026-12-25T09:37:51Z
-status: human_needed
+status: passed
 score: 25/30 must-haves verified
 covered_files:
   - ".planning/phases/03-filter-the-list/03-01-PLAN.md"
@@ -200,3 +200,8 @@ All trackable CONTEXT.md decisions are honored by shipped artifacts. (10/10, `ch
 
 _Verified: 2026-12-25T09:37:51Z_
 _Verifier: Claude (gsd-verifier)_
+
+
+## Human Verification Result
+
+2026-12-25: пользователь выполнил итоговую ручную проверку в браузере (human-check задач 2 и 3: пустой вид, добавление в «Выполненных», фокус после ухода строки, двойной клик по чекбоксу, правка при смене фильтра, 320px, масштаб 200%) и ответил «approved». Запреты P1–P3 подтверждены этой проверкой. Подробности — в 03-UAT.md (11/11 pass). Статус изменён с human_needed на passed.
