@@ -453,6 +453,7 @@ function setup() {
     return [...filters.children];
   };
   byId.filters = filters;
+  byId.empty.textContent = 'Задач пока нет';
   const { 'add-form': form, 'new-task': input, 'task-list': list, empty } = byId;
   const descendants = (node) => node.children.flatMap((child) => [child, ...descendants(child)]);
   list.querySelector = (selector) => {
@@ -1117,4 +1118,129 @@ test('switching filters shows only matching tasks and presses one button', () =>
   fire(stand.filters, 'click', { target: stand.filters });
   assert.deepEqual(stand.pressed(), ['all']);
   assert.equal(stand.rows().length, 3);
+});
+
+test('the empty view names the filter when no task matches', () => {
+  const stand = setup();
+  const view = () => [textsOnPage(stand), stand.empty.hidden, stand.empty.textContent];
+
+  assert.equal(stand.empty.hidden, false);
+  assert.equal(stand.empty.textContent, 'Задач пока нет');
+  assert.equal(stand.filters.hidden, true);
+
+  stand.add('a');
+  assert.equal(stand.empty.hidden, true);
+
+  stand.filter('done');
+  assert.deepEqual(view(), [[], false, 'Нет выполненных задач']);
+
+  stand.filter('active');
+  assert.deepEqual(textsOnPage(stand), ['a']);
+  assert.equal(stand.empty.hidden, true);
+
+  fire(stand.list, 'change', { target: stand.rows()[0].box });
+  assert.deepEqual(view(), [[], false, 'Нет активных задач']);
+
+  stand.filter('all');
+  assert.deepEqual(textsOnPage(stand), ['a']);
+  assert.equal(stand.empty.hidden, true);
+});
+
+test('the filter group hides with the last task and keeps the chosen filter', () => {
+  const stand = setup();
+  stand.add('a');
+  fire(stand.list, 'change', { target: stand.rows()[0].box });
+  stand.filter('done');
+
+  fire(stand.list, 'click', { target: stand.rows()[0].del, detail: 1, pointerType: 'mouse' });
+  assert.equal(stand.filters.hidden, true);
+  assert.equal(stand.empty.textContent, 'Задач пока нет');
+
+  const logged = stand.focusLog.length;
+  stand.add('b');
+  assert.equal(stand.filters.hidden, false);
+  assert.deepEqual(stand.pressed(), ['done']);
+  assert.equal(stand.rows().length, 0);
+  assert.equal(stand.empty.textContent, 'Нет выполненных задач');
+  assert.ok(stand.focusLog.length > logged, 'adding must focus the new-task field');
+  assert.ok(stand.focusLog.at(-1).node === stand.input, 'adding must focus the new-task field');
+});
+
+test('every action keeps the visible rows equal to the filtered tasks', () => {
+  for (const filter of ['all', 'active', 'done']) {
+    const stand = setup();
+    for (const text of ['a', 'b', 'c']) stand.add(text);
+    fire(stand.list, 'change', { target: stand.rows()[1].box });
+
+    // The expectation comes from the tasks and the pressed button, not from filterTasks.
+    const assertView = (action) => {
+      const label = `${filter}, ${action}`;
+      assert.equal(stand.pressed().length, 1, label);
+      const [value] = stand.pressed();
+      const expected = stand.tasks()
+        .filter((task) => value === 'all' || task.done === (value === 'done'))
+        .map((task) => task.text);
+      assert.deepEqual(textsOnPage(stand), expected, label);
+      assert.equal(stand.empty.hidden, expected.length > 0, label);
+    };
+
+    stand.filter(filter);
+    assertView('switch');
+
+    const logged = stand.focusLog.length;
+    stand.add('d');
+    assertView('add');
+    assert.equal(stand.input.value, '', filter);
+    assert.ok(stand.focusLog.length > logged && stand.focusLog.at(-1).node === stand.input, filter);
+    assert.deepEqual(stand.pressed(), [filter]);
+
+    if (stand.rows().length > 0) {
+      const field = openRowEditor(stand, 0);
+      field.value = 'edited';
+      fire(stand.list, 'keydown', { target: field, key: 'Enter' });
+      assertView('edit');
+    }
+    if (stand.rows().length > 0) {
+      fire(stand.list, 'change', { target: stand.rows()[0].box });
+      assertView('toggle');
+    }
+    if (stand.rows().length > 0) {
+      fire(stand.list, 'click', { target: stand.rows()[0].del, detail: 1, pointerType: 'mouse' });
+      assertView('delete');
+    }
+  }
+});
+
+test('switching the filter or hiding the edited row saves the open edit first', () => {
+  const stand = setup();
+  for (const text of ['a', 'b']) stand.add(text);
+  openRowEditor(stand, 0).value = 'A';
+
+  stand.filter('active');
+  assert.deepEqual(taskTexts(stand), ['A', 'b']);
+  assert.deepEqual(textsOnPage(stand), ['A', 'b']);
+  assert.ok(stand.rows().every((row) => row.field === null), 'no editor may stay open');
+
+  openRowEditor(stand, 0).value = 'AA';
+  fire(stand.list, 'change', { target: stand.rows()[0].box });
+  assert.deepEqual(taskTexts(stand), ['AA', 'b']);
+  assert.equal(stand.tasks()[0].done, true);
+  assert.deepEqual(textsOnPage(stand), ['b']);
+});
+
+test('pressing the pressed filter keeps the view', () => {
+  const stand = setup();
+  stand.add('a');
+  stand.filter('active');
+  const [{ li }] = stand.rows();
+
+  stand.filter('active');
+
+  assert.ok(stand.rows()[0].li === li, 'the list must not be rebuilt');
+  assert.deepEqual(stand.pressed(), ['active']);
+});
+
+test('style.css keeps the filter buttons on one line from 320px', () => {
+  assert.match(css, /@media\s*\(max-width:\s*359px\)\s*\{\s*\.filters button\s*\{\s*padding:\s*0 4px;\s*\}\s*\}/);
+  assertDeclarations('.filters', ['flex-wrap: wrap']);
 });
