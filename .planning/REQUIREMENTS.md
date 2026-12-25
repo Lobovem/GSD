@@ -18,9 +18,9 @@
 
 ### Filters
 
-- [ ] **FILT-01**: Пользователь может переключать фильтр между «Все» / «Активные» / «Выполненные»
-- [ ] **FILT-02**: Активный фильтр визуально выделен
-- [ ] **FILT-03**: Новые задачи и изменения статуса сразу отражаются в текущем фильтре
+- [x] **FILT-01**: Пользователь может переключать фильтр между «Все» / «Активные» / «Выполненные»
+- [x] **FILT-02**: Активный фильтр визуально выделен
+- [x] **FILT-03**: Новые задачи и изменения статуса сразу отражаются в текущем фильтре
 
 ### Platform
 
@@ -67,9 +67,9 @@
 | TASK-04 | Phase 1 | Complete |
 | TASK-05 | Phase 2 | Complete |
 | TASK-06 | Phase 2 | Complete |
-| FILT-01 | Phase 3 | Pending |
-| FILT-02 | Phase 3 | Pending |
-| FILT-03 | Phase 3 | Pending |
+| FILT-01 | Phase 3 | Complete |
+| FILT-02 | Phase 3 | Complete |
+| FILT-03 | Phase 3 | Complete |
 | PLAT-01 | Phase 1 | Complete |
 | PLAT-02 | Phase 1 | Complete |
 | TEST-01 | Phase 1 | Complete |
