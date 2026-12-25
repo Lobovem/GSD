@@ -126,6 +126,11 @@
       field.remove();
     }
 
+    // The fallback target when the last visible row leaves the view.
+    function focusPressedFilter(focusVisible) {
+      filterButtons.find((button) => button.dataset.filter === currentFilter).focus({ focusVisible });
+    }
+
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       state = addTask(state, input.value);
@@ -156,21 +161,29 @@
       // so focus alone does not tell a pointer from a keyboard or a screen reader.
       const hadFocus = document.activeElement === event.target;
       const byPointer = typeof event.pointerType === 'string' ? event.pointerType !== '' : event.detail > 0;
-      const index = listTasks(state).findIndex((task) => task.id === id);
+      const index = filterTasks(state, currentFilter).findIndex((task) => task.id === id);
       state = deleteTask(state, id);
       render();
-      const tasks = listTasks(state);
-      if (tasks.length === 0) {
+      if (listTasks(state).length === 0) {
         input.focus();
       } else if (!byPointer && hadFocus) {
-        const next = tasks[index] ?? tasks[index - 1];
-        list.querySelector(`button[data-id="${next.id}"]`).focus({ focusVisible: true });
+        const tasks = filterTasks(state, currentFilter);
+        if (tasks.length === 0) {
+          focusPressedFilter(true);
+        } else {
+          const next = tasks[index] ?? tasks[index - 1];
+          list.querySelector(`button[data-id="${next.id}"]`).focus({ focusVisible: true });
+        }
       }
     });
 
     list.addEventListener('mousedown', (event) => {
       // A second press of a double click would focus, with no ring, the delete button that moved under the pointer.
       if (event.detail > 1 && event.target.matches('.task-delete')) event.preventDefault();
+      // Under a filter a toggled row leaves the view, so the same goes for the checkbox that moved there.
+      if (event.detail > 1 && currentFilter !== 'all' && event.target.matches('input[type="checkbox"]')) {
+        event.preventDefault();
+      }
     });
 
     list.addEventListener('dblclick', (event) => {
@@ -207,13 +220,39 @@
     list.addEventListener('keydown', () => { byKeyboard = true; });
     list.addEventListener('mousedown', () => { byKeyboard = false; });
 
+    // Whether the toggle in progress came from a pointer; a click fires just before its change.
+    let toggleByPointer = false;
+    list.addEventListener('click', (event) => {
+      if (!event.target.matches('input[type="checkbox"]')) return;
+      // Under a filter a second click of a double click would toggle the row that moved under the pointer.
+      if (event.detail > 1 && currentFilter !== 'all') {
+        event.preventDefault();
+        return;
+      }
+      toggleByPointer = typeof event.pointerType === 'string' ? event.pointerType !== '' : event.detail > 0;
+    });
+
     list.addEventListener('change', (event) => {
       if (!event.target.matches('input[type="checkbox"]')) return;
       const id = Number(event.target.dataset.id);
       const focusVisible = byKeyboard || event.target.matches(':focus-visible');
+      // Reset at once, so one click never counts for a later change.
+      const byPointer = toggleByPointer;
+      toggleByPointer = false;
+      // The place among the visible rows before the toggle can hide this one.
+      const index = filterTasks(state, currentFilter).findIndex((task) => task.id === id);
       state = toggleTask(state, id);
       render();
       list.querySelector(`input[data-id="${id}"]`)?.focus({ preventScroll: true, focusVisible });
+      if (list.querySelector(`input[data-id="${id}"]`)) return;
+      // The row left the view. These moves may scroll, so that the new target is seen.
+      const tasks = filterTasks(state, currentFilter);
+      if (tasks.length === 0) {
+        focusPressedFilter(!byPointer);
+      } else if (!byPointer) {
+        const next = tasks[index] ?? tasks[index - 1];
+        list.querySelector(`input[data-id="${next.id}"]`).focus({ focusVisible: true });
+      }
     });
 
     render();
